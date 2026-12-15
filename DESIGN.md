@@ -22,3 +22,5 @@ The [Foundations index](https://developer.apple.com/design/human-interface-guide
 ## Sketch kit reference
 
 The public [macOS 27 kit](https://www.sketch.com/s/57153a31-3379-4737-8ac6-dbfd6525f052/components) shows dark app tiles with a brighter foreground, and a separate frosted dock tray below the app marks. Archtheme1 uses that visual separation: original app tiles sit above a shared rim-lit material for the dock, menu bar, and popovers. Data cards stay opaque enough to read, and solid mode removes shell translucency. No kit layers, exported assets, or app icons were copied.
+
+The menu bar quota uses an original circular capacity gauge inspired by [Apple's gauge guidance](https://developer.apple.com/design/human-interface-guidelines/gauges). A fixed arc shows the available range and its fill shows remaining quota. An unavailable reading shows a dash rather than implying zero. Dock tiles draw their color from the underlying icon identity; no Apple artwork is bundled.

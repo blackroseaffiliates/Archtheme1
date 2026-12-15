@@ -1,0 +1,6 @@
+startgroup
+    animation_start cursor-trail-move
+    animation_stop 300
+    animation_step 16
+    shaders liquid-bridge
+endgroup

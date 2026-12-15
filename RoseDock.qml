@@ -94,14 +94,20 @@ PanelWindow {
         { desktop: "chatgpt", iconKey: "chatgpt", iconFile: "file:///usr/share/pixmaps/chatgpt.png", label: "ChatGPT", aliases: ["chatgpt", "com.openai.chatgpt", "codex"] }
     ]
 
+    readonly property var trayMaterial: dockMaterial
+
     GlassSurface {
+        id: dockMaterial
         anchors { left: parent.left; right: parent.right; top: parent.top }
         height: 59
         visible: dock.shown
         radius: 19
         solidSurface: dock.solidSurfaces
-        topOpacity: 0.84
-        bottomOpacity: 0.90
+        rimVisible: false
+        upperTone: "#202020"
+        lowerTone: "#080808"
+        topOpacity: 0.74
+        bottomOpacity: 0.82
     }
     RowLayout {
         id: row
@@ -143,6 +149,7 @@ PanelWindow {
                         fallbackLabel: tile.modelData.label
                         illuminated: tile.hovered || tile.visualFocus
                         solidSurface: dock.solidSurfaces
+                        rimVisible: false
                         scale: tile.hovered && !dock.reduceMotion ? 1.07 : 1
                         Behavior on scale { enabled: !dock.reduceMotion; NumberAnimation { duration: 100 } }
                     }

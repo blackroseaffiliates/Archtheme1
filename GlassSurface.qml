@@ -4,11 +4,12 @@ import QtQuick
 Rectangle {
     id: surface
     property bool solidSurface: false
+    property bool rimVisible: true
     property real topOpacity: 0.80
     property real bottomOpacity: 0.90
     property color upperTone: "#262626"
     property color lowerTone: "#0d0d0d"
-    border.width: 1
+    border.width: rimVisible ? 1 : 0
     border.color: solidSurface ? "#505050" : "#55858585"
     gradient: Gradient {
         GradientStop {
@@ -22,6 +23,7 @@ Rectangle {
     }
 
     Rectangle {
+        visible: surface.rimVisible
         anchors { top: parent.top; left: parent.left; right: parent.right; topMargin: 2 }
         anchors.leftMargin: Math.ceil(surface.radius)
         anchors.rightMargin: anchors.leftMargin

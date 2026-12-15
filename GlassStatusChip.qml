@@ -4,6 +4,7 @@ import QtQuick.Controls.Basic
 Button {
     id: statusChip
     property bool selected: false
+    property int artworkOffset: 0
     property string menuFont: "Adwaita Sans"
     implicitHeight: 28
     padding: 7
@@ -26,6 +27,7 @@ Button {
         Row {
             id: contents
             anchors.centerIn: parent
+            anchors.verticalCenterOffset: statusChip.artworkOffset
             spacing: 5
             GlassGlyph {
                 width: 16

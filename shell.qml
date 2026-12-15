@@ -130,18 +130,28 @@ PanelWindow {
     readonly property int menuControlHeight: 28
     color: "transparent"
     GlassSurface {
+        id: menuMaterial
         anchors { fill: parent; leftMargin: 6; rightMargin: 6; topMargin: 2; bottomMargin: 2 }
         z: -1
         radius: 15
         solidSurface: bar.solidSurfaces
         upperTone: "#222222"
         lowerTone: "#090909"
-        topOpacity: 0.86
-        bottomOpacity: 0.91
+        rimVisible: false
+        topOpacity: 0.77
+        bottomOpacity: 0.85
     }
     WlrLayershell.namespace: "rose-panel-preview"
 
     SystemClock { id: clock; precision: SystemClock.Minutes }
+    // The menu bar gauge should not depend on opening its menu first.
+    Timer {
+        interval: 300000
+        repeat: true
+        running: !bar.testMode
+        triggeredOnStart: true
+        onTriggered: bar.refreshUsage()
+    }
     Process {
         id: metrics
         command: ["/usr/bin/python3", Quickshell.shellDir + "/usage.py", "status"]
@@ -196,10 +206,10 @@ PanelWindow {
 
     Row {
         anchors { left: parent.left; leftMargin: 9; verticalCenter: parent.verticalCenter }
-        spacing: 2
+        spacing: 1
         Button {
             id: archTrigger
-            width: 32; height: bar.menuControlHeight; padding: 5
+            width: 28; height: bar.menuControlHeight; padding: 5; leftPadding: 3; rightPadding: 3
             hoverEnabled: true
             Accessible.name: "Open applications menu"
             background: Rectangle {
@@ -254,9 +264,11 @@ PanelWindow {
 
     Row {
         anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
-        spacing: 4
+        spacing: 1
         GlassStatusChip {
             id: wifiTrigger
+            artworkOffset: 1
+            width: 26
             height: bar.menuControlHeight
             glyph: Networking.wifiEnabled ? "wifi" : "wifi-off"
             hint: Networking.wifiEnabled ? "Wi-Fi settings" : "Wi-Fi is off"
@@ -267,6 +279,9 @@ PanelWindow {
         }
         GlassStatusChip {
             id: batteryTrigger
+            artworkOffset: 1
+            width: 64
+            padding: 3
             height: bar.menuControlHeight
             glyph: "battery"
             hint: bar.batteryText + " · Power profiles"
@@ -280,10 +295,12 @@ PanelWindow {
         }
         Chip {
             id: usage
-            implicitWidth: 39
+            width: 26
             height: bar.menuControlHeight
             padding: 3
-            Accessible.name: bar.codexRows.length ? "AI usage, Codex" : bar.antigravityQuota.state === "ready" ? "AI usage, Antigravity weekly" : "AI usage, quota unavailable"
+            readonly property string provider: bar.codexRows.length ? "Codex" : "Antigravity weekly"
+            Accessible.name: usageGauge.hasReading ? "AI usage, " + provider + ", " +
+                Math.round(usageGauge.fraction * 100) + "% remaining" : "AI usage, quota unavailable"
             selected: usageDrawer.visible
             onHoveredChanged: bar.triggerHover(usageDrawer, hovered)
             onClicked: {
@@ -291,35 +308,21 @@ PanelWindow {
                 else bar.openPane(usageDrawer, true);
             }
             Keys.onEscapePressed: usageDrawer.visible = false
-            contentItem: Canvas {
-                readonly property real remaining: bar.codexRows[0]?.left ?? bar.antigravityQuota.left ?? -1
-                onRemainingChanged: requestPaint()
-                // Option 2: four segments on a compact capsule.
-                onPaint: {
-                    const c = getContext("2d"); c.reset();
-                    const x = width / 2, y = height / 2;
-                    const left = x - 10, right = x + 10, top = y - 5.5, bottom = y + 5.5;
-                    c.beginPath();
-                    c.moveTo(left + 5.5, top); c.lineTo(right - 5.5, top);
-                    c.quadraticCurveTo(right, top, right, y);
-                    c.quadraticCurveTo(right, bottom, right - 5.5, bottom);
-                    c.lineTo(left + 5.5, bottom);
-                    c.quadraticCurveTo(left, bottom, left, y);
-                    c.quadraticCurveTo(left, top, left + 5.5, top);
-                    c.closePath(); c.fillStyle = "#242424"; c.fill();
-                    c.lineWidth = 1; c.strokeStyle = "#929292"; c.stroke();
-                    const segments = remaining < 0 ? 0 : Math.ceil(Math.min(100, remaining) / 25);
-                    c.lineWidth = 1.65; c.lineCap = "round";
-                    for (let index = 0; index < 4; index++) {
-                        const px = x - 6 + 4 * index;
-                        c.strokeStyle = index < segments ? "#f4f4f4" : "#646464";
-                        c.beginPath(); c.moveTo(px, y - 2); c.lineTo(px, y + 2); c.stroke();
-                    }
+            contentItem: Item {
+                CapacityGauge {
+                    id: usageGauge
+                    anchors.centerIn: parent
+                    anchors.verticalCenterOffset: 1
+                    width: 18; height: 18
+                    accent: bar.accent
+                    remaining: bar.codexRows[0]?.left ?? bar.antigravityQuota.left ?? -1
                 }
             }
         }
         GlassStatusChip {
             id: powerTrigger
+            artworkOffset: 1
+            width: 26
             height: bar.menuControlHeight
             glyph: "power"
             hint: "Power menu"
@@ -374,8 +377,11 @@ PanelWindow {
             z: -1
             radius: 20
             solidSurface: bar.solidSurfaces
-            topOpacity: 0.88
-            bottomOpacity: 0.96
+            rimVisible: false
+            upperTone: "#242424"
+            lowerTone: "#0d0d0d"
+            topOpacity: 0.82
+            bottomOpacity: 0.90
         }
     }
 
@@ -1077,7 +1083,7 @@ PanelWindow {
         function showDate(): void { bar.openPane(dateDrawer, true); }
         function hideControls(): void { wireless.visible = false; battery.visible = false; dateDrawer.visible = false; }
         function controlRect(name: string): string {
-            const item = ({date: dateTrigger, wifi: wifiTrigger, battery: batteryTrigger, usage: usage, power: powerTrigger, arch: archTrigger})[name];
+            const item = ({date: dateTrigger, wifi: wifiTrigger, battery: batteryTrigger, usage: usage, power: powerTrigger, arch: archTrigger, firstWorkspace: pacSlots.itemAt(0)})[name];
             if (!item) return "";
             const p = item.mapToItem(bar.contentItem, 0, 0);
             return JSON.stringify([p.x,p.y,item.width,item.height]);
@@ -1115,6 +1121,14 @@ PanelWindow {
         function powerAvailable(): bool { return bar.powerReady; }
         function performanceAvailable(): bool { return PowerProfiles.hasPerformanceProfile; }
         function dockIconsReady(): int { return appDock.loadedIconCount(); }
+        function gaugeState(): string {
+            return JSON.stringify({ ready: usageGauge.hasReading, fraction: usageGauge.fraction,
+                width: usageGauge.width, height: usageGauge.height });
+        }
+        function materialState(): string {
+            return JSON.stringify([menuMaterial, appDock.trayMaterial].map(
+                m => [m.rimVisible, m.border.width, m.topOpacity, m.bottomOpacity, m.solidSurface]));
+        }
         function dockState(): string { return JSON.stringify({ fills: appDock.appFillsScreen, shown: appDock.shown, edge: appDock.edgeReveal }); }
         function detailState(): string {
             return JSON.stringify({ antigravity: bar.antigravityQuota.state ?? null, codexRows: bar.codexRows.length, center: dateDrawer.visible, usageMenu: usageDrawer.visible, usageHeight: usageDrawer.height, width: dateDrawer.width, height: dateDrawer.height,

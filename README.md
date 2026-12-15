@@ -37,6 +37,8 @@ If you use a custom `XDG_CONFIG_HOME`, clone into its `quickshell/archtheme1` fo
 
 - For macOS-style GTK window buttons, copy `gtk/window-controls.css` into your user config for GTK 3 or GTK 4 and import it at the top of that toolkit’s `gtk.css`. Set `gtk-decoration-layout=close,minimize,maximize:` under `[Settings]`. This applies to apps that use GTK title bars; Qt and custom chrome do not inherit it.
 
+- Optional Kitty cursor animation: install Arch’s `shader-slang` package, copy the two files in `kitty/shaders/` into your Kitty configuration’s `shaders/` directory, and set `cursor_trail 1`, `cursor_trail_start_threshold 1`, `cursor_shape block`, and `custom_shaders liquid-bridge` in `kitty.conf`. The effect retracts when cursor movement stops; it is not a global key listener.
+
 ### Optional services
 
 - Wi-Fi uses your running NetworkManager service. Supported personal networks prompt inline through Quickshell and NetworkManager. The optional network settings shortcut uses `nmtui`.

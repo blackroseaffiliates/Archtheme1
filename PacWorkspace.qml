@@ -9,7 +9,7 @@ Button {
     property bool reduceMotion: false
     property int paletteIndex: (number - 1) % 4
     hoverEnabled: true
-    implicitWidth: character === "dot" ? 16 : 29
+    implicitWidth: 22
     implicitHeight: 28
     padding: 0
     Accessible.name: "Workspace " + number + (character === "pac" ? ", active" : character === "ghost" ? ", has windows" : ", empty")
@@ -27,6 +27,7 @@ Button {
     contentItem: Item {
         Rectangle {
             anchors.centerIn: parent
+            anchors.verticalCenterOffset: 1
             width: 5
             height: 5
             radius: 2.5
@@ -35,6 +36,7 @@ Button {
         }
         GlassGlyph {
             anchors.centerIn: parent
+            anchors.verticalCenterOffset: 1
             width: 17
             height: 17
             visible: item.character !== "dot"

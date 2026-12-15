@@ -8,9 +8,12 @@ Item {
     property url artwork
     property bool illuminated: false
     property bool solidSurface: false
+    property bool rimVisible: true
     readonly property color tint:
-        appKey === "files" ? "#215c9c" : appKey === "terminal" ? "#22434a" :
-        appKey === "firefox" ? "#46305c" : appKey === "chatgpt" ? "#354950" : "#334f6a"
+        appKey === "files" ? "#2375b5" : appKey === "terminal" ? "#263e37" :
+        appKey === "firefox" ? "#7a3d42" : appKey === "chatgpt" ? "#777982" : "#41464d"
+    readonly property color shade:
+        appKey === "firefox" ? "#352244" : appKey === "chatgpt" ? "#393a42" : Qt.darker(tint, 2.05)
     readonly property bool artworkReady: image.status === Image.Ready
     readonly property real side: Math.min(width, height)
     readonly property url localArtwork:
@@ -23,14 +26,15 @@ Item {
         height: icon.side
         radius: icon.side * 0.26
         color: "#172130"
-        border.width: 1
+        border.width: icon.rimVisible ? 1 : 0
         border.color: icon.illuminated ? "#c3dfff" : "#7a9bb4ca"
         gradient: Gradient {
             GradientStop { position: 0; color: icon.solidSurface ? icon.tint : Qt.lighter(icon.tint, icon.illuminated ? 1.57 : 1.35) }
             GradientStop { position: 0.42; color: icon.solidSurface ? icon.tint : Qt.darker(icon.tint, 1.12) }
-            GradientStop { position: 1; color: icon.solidSurface ? Qt.darker(icon.tint, 1.18) : Qt.darker(icon.tint, 2.05) }
+            GradientStop { position: 1; color: icon.solidSurface ? Qt.darker(icon.tint, 1.18) : icon.shade }
         }
         Rectangle {
+            visible: icon.rimVisible
             anchors { top: parent.top; left: parent.left; right: parent.right; topMargin: 2; leftMargin: parent.radius; rightMargin: parent.radius }
             height: 1
             radius: 1
