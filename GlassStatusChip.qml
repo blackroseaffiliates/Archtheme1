@@ -18,6 +18,7 @@ Button {
     property int charge: -1
     property bool charging: false
     Accessible.name: hint || text
+    Accessible.description: selected ? "Menu open" : ""
     contentItem: Item {
         implicitWidth: contents.implicitWidth
         implicitHeight: contents.implicitHeight

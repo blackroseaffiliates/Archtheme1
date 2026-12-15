@@ -4,13 +4,13 @@ A dark, macOS-inspired Quickshell theme for Arch Linux and Hyprland. This reposi
 
 - Dark frosted bar and menus, centered app search and confirmed power controls.
 - Pac-Man marks the current workspace; ghosts mark occupied workspaces; compact dots mark empty pinned slots.
-- Wi-Fi, battery profiles, calendar, local notifications, and optional live Codex quota. Claude and Antigravity are shortcuts, not live meters.
+- A floating dock, calendar, local notifications, system monitor, and brightness and volume sliders. The menu bar includes Wi-Fi, battery profiles, and optional live Codex and Antigravity quota.
 
 ## Restore on a new Arch machine
 
 Tested with Hyprland 0.57.2 and Quickshell 0.3.2. Use a fully updated Arch installation and official packages.
 
-Install the desktop dependencies you need from Arch's repositories: `hyprland`, `quickshell`, `python`, `kitty`, `networkmanager`, and `power-profiles-daemon`. The theme uses Adwaita Sans if that font is installed. It does not change how you manage your system's NetworkManager or display manager.
+Install the desktop dependencies you need from Arch's repositories: `hyprland`, `quickshell`, `python`, `kitty`, `networkmanager`, `brightnessctl`, `pipewire`, `wireplumber`, and `power-profiles-daemon`. The theme uses Adwaita Sans if that font is installed. It does not change how you manage your system's NetworkManager or display manager.
 
 ```sh
 mkdir -p "$HOME/.config/quickshell"
@@ -26,15 +26,20 @@ To start it automatically, add this line once at the end of your existing `~/.co
 dofile((os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/quickshell/archtheme1/hyprland/archtheme1.lua")
 ```
 
-The snippet enables the bar at login and supplies its frosted layer rules. It also sets Hyprland's shared blur radius and passes, which can affect other surfaces that already use blur. It does not change keymaps, application opacity, or monitor layout. Remove the `dofile` line to undo integration.
+The snippet enables the menu bar and dock at login and supplies its frosted layer rules. It also sets Hyprland's shared blur radius and passes, which can affect other surfaces that already use blur. It does not change keymaps, application opacity, or monitor layout. Remove the `dofile` line to undo integration.
 
 If you use a custom `XDG_CONFIG_HOME`, clone into its `quickshell/archtheme1` folder instead. The Arch icon is loaded from Arch's installed filesystem artwork; it is not bundled here.
 
+### Optional desktop integration
+
+- Bind your app launcher shortcut to `qs ipc -p "$HOME/.config/quickshell/archtheme1/shell.qml" call preview toggleLauncher`, adjusting the path if you cloned elsewhere.
+- The original Files and Terminal SVGs in `glass-icons/` can also be used in a user-local GTK icon theme. Use the folder artwork for `org.xfce.thunar` and `folder`, and the Terminal artwork for `kitty` and `utilities-terminal`; inherit Adwaita and hicolor for all other icons. The repository does not install GTK settings or modify SDDM or the lock screen.
+
 ### Optional services
 
-- Wi-Fi uses your running NetworkManager service. New secured connections open `nmtui` in Kitty so credentials never pass through the theme.
+- Wi-Fi uses your running NetworkManager service. Supported personal networks prompt inline through Quickshell and NetworkManager. The optional network settings shortcut uses `nmtui`.
 - Battery modes are shown according to what `power-profiles-daemon` and your hardware offer.
-- Live Codex quota is optional. It uses an already-signed-in local `/usr/bin/codex` through the Codex app-server protocol, only when the panel opens. The theme never stores credentials; without a supported sign-in it shows “Live limits unavailable.”
+- Live quota is optional. When the panels open, the theme reads limits from an already-signed-in Codex (via its app-server) or Antigravity CLI (via its usage command). The theme does not store credentials or provide sign-in.
 - If Quickshell warns that it was built against a different Qt patch release, use Arch's matching packages when available. The snapshot does not install or modify Qt.
 
 ## Recovery checkpoints

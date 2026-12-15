@@ -2,6 +2,8 @@ import json
 import pathlib
 import re
 import selectors
+import shutil
+import os
 import subprocess
 import sys
 import time
@@ -20,8 +22,48 @@ def status():
             pass
     return '  ·  '.join(fields)
 
+def executable(name):
+    direct = shutil.which(name)
+    if direct:
+        return direct
+    home = pathlib.Path.home()
+    for folder in (".local/bin", ".npm-global/bin", ".local/share/npm/bin", ".bun/bin"):
+        candidate = home / folder / name
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            return str(candidate)
+    return None
+
+
+def antigravity_weekly():
+    binary = executable("agy")
+    if binary is None:
+        return {"state": "missing"}
+    try:
+        result = subprocess.run([binary, "usage", "--json"], stdin=subprocess.DEVNULL,
+                                capture_output=True, text=True, timeout=12,
+                                cwd=pathlib.Path.home())
+        if result.returncode or len(result.stdout) > 1048576:
+            return {"state": "unavailable"}
+        data = json.loads(result.stdout)["command"]["data"]
+        groups = data.get("groups", [])
+        for group in groups:
+            if group.get("name") != "Gemini Models":
+                continue
+            for bucket in group.get("buckets", []):
+                left = bucket.get("remaining_fraction")
+                if bucket.get("window") == "weekly" and type(left) in (int, float) and 0 <= left <= 1:
+                    reset = bucket.get("reset_time")
+                    return {"state": "ready", "left": round(left * 100), "reset": reset if isinstance(reset, str) else None}
+    except (OSError, subprocess.TimeoutExpired, KeyError, TypeError, ValueError, AttributeError):
+        pass
+    return {"state": "unavailable"}
+
+
 def quota():
-    p = subprocess.Popen(['/usr/bin/codex', 'app-server', '--listen', 'stdio://'],
+    binary = executable("codex")
+    if binary is None:
+        return []
+    p = subprocess.Popen([binary, 'app-server', '--listen', 'stdio://'],
                          cwd=pathlib.Path.home(), stdin=subprocess.PIPE,
                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     try:
@@ -96,6 +138,8 @@ if __name__ == '__main__':
             print(status())
         except OSError:
             print('Status unavailable')
+    elif sys.argv[1:] == ['antigravity']:
+        print(json.dumps(antigravity_weekly()))
     else:
         try:
             print(json.dumps(quota()))

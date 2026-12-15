@@ -3,21 +3,29 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Bluetooth
 import Quickshell.Io
 import Quickshell.Networking
 import Quickshell.Services.Notifications
+import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 import Quickshell.Wayland
 
 PanelWindow {
     id: bar
+    readonly property bool reduceMotion: Quickshell.env("ARCHTHEME_REDUCE_MOTION") === "1"
+    readonly property bool solidSurfaces: Quickshell.env("ARCHTHEME_REDUCE_TRANSPARENCY") === "1"
+    RoseDock { id: appDock; reduceMotion: bar.reduceMotion; solidSurfaces: bar.solidSurfaces }
     property color ink: "#f5f7fc"
-    property color quiet: "#ccd3df"
+    property color quiet: "#cbd5e3"
     property color accent: "#8fc7ff"
     property string face: "Adwaita Sans"
     property string batteryText: "Battery"
     property bool powerReady: false
     property string wifiError: ""
+    property var systemStats: ({})
+    readonly property bool testMode: Quickshell.env("ARCHTHEME_UI_TEST") === "1"
+    readonly property var testNetwork: ({name: "Preview WPA network", security: WifiSecurityType.Wpa2Psk, known: false, connected: false})
     readonly property var workspaceNumbers: {
         const ids = [1, 2, 3];
         for (const workspace of Hyprland.workspaces.values) {
@@ -45,7 +53,7 @@ PanelWindow {
         if (!target) return;
         activeMenu = target;
         keyboardPinned = pin === true;
-        for (const pane of [wireless, battery, dateDrawer, popup, powerMenu, appLauncher])
+        for (const pane of [wireless, battery, dateDrawer, usageDrawer, powerMenu, appLauncher])
             if (pane !== target) pane.visible = false;
         target.visible = true;
     }
@@ -83,13 +91,13 @@ PanelWindow {
             if (pane && !pane.triggerHovered && !pane.pointerInside) pane.visible = false;
         }
     }
-    Binding { target: bar.wifiDevice; property: "scannerEnabled"; value: true; when: bar.wifiDevice !== null && wireless.visible && Networking.wifiEnabled }
+    Binding { target: bar.wifiDevice; property: "scannerEnabled"; value: true; when: bar.wifiDevice !== null && wireless.visible && Networking.wifiEnabled && !bar.testMode }
     NotificationServer {
         id: notices
         keepOnReload: true
         persistenceSupported: true
         onNotification: n => {
-            const current = Array.from(trackedNotifications.values);
+            const current = Array.from(notices.trackedNotifications.values);
             if (current.length >= 50) current[0].expire();
             n.tracked = !n.transient;
         }
@@ -103,23 +111,26 @@ PanelWindow {
         onExited: (code, state) => { bar.powerReady = code === 0; }
     }
     property var codexRows: []
+    property var antigravityQuota: ({})
+    property double lastAntigravityCheck: 0
+    function refreshUsage() {
+        if (testMode) return;
+        if (!limits.running) limits.running = true;
+        if (!antigravityLimits.running && Date.now() - lastAntigravityCheck > (antigravityQuota.state === "ready" ? 60000 : 10000)) {
+            lastAntigravityCheck = Date.now();
+            antigravityLimits.running = true;
+        }
+    }
     anchors { top: true; left: true; right: true }
     implicitHeight: 38
     color: "transparent"
-    Rectangle {
+    GlassSurface {
         anchors { fill: parent; leftMargin: 6; rightMargin: 6; topMargin: 2; bottomMargin: 2 }
         z: -1
         radius: 15
-        border.color: "#397d8698"
-        gradient: Gradient {
-            GradientStop { position: 0; color: "#d4171920" }
-            GradientStop { position: 1; color: "#dc0d0e14" }
-        }
-        Rectangle {
-            anchors { top: parent.top; left: parent.left; right: parent.right; topMargin: 2; leftMargin: 18; rightMargin: 18 }
-            height: 1
-            color: "#14ffffff"
-        }
+        solidSurface: bar.solidSurfaces
+        upperTone: "#303641"
+        lowerTone: "#13171f"
     }
     WlrLayershell.namespace: "rose-panel-preview"
 
@@ -138,6 +149,17 @@ PanelWindow {
             onStreamFinished: {
                 try { bar.codexRows = JSON.parse(text) }
                 catch (error) { bar.codexRows = [] }
+            }
+        }
+    }
+
+    Process {
+        id: antigravityLimits
+        command: ["/usr/bin/python3", Quickshell.shellDir + "/usage.py", "antigravity"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { bar.antigravityQuota = JSON.parse(text); }
+                catch (_) { bar.antigravityQuota = {state: "unavailable"}; }
             }
         }
     }
@@ -191,6 +213,7 @@ PanelWindow {
             PacWorkspace {
                 required property int modelData
                 number: modelData
+                reduceMotion: bar.reduceMotion
                 character: bar.workspaceCharacter(modelData)
                 onClicked: Hyprland.dispatch(Hyprland.usingLua
                     ? "hl.dsp.focus({ workspace = " + modelData + " })"
@@ -239,11 +262,43 @@ PanelWindow {
         }
         Chip {
             id: usage
-            text: "AI Usage"
-            selected: popup.visible
-            onHoveredChanged: bar.triggerHover(popup, hovered)
-            onClicked: bar.keyboardMenu(popup, usage)
-            Keys.onEscapePressed: popup.visible = false
+            implicitWidth: 39
+            implicitHeight: 32
+            padding: 3
+            Accessible.name: bar.codexRows.length ? "AI usage, Codex" : bar.antigravityQuota.state === "ready" ? "AI usage, Antigravity weekly" : "AI usage, quota unavailable"
+            selected: usageDrawer.visible
+            onHoveredChanged: bar.triggerHover(usageDrawer, hovered)
+            onClicked: {
+                if (usageDrawer.visible && bar.keyboardPinned) usageDrawer.visible = false;
+                else bar.openPane(usageDrawer, true);
+            }
+            Keys.onEscapePressed: usageDrawer.visible = false
+            contentItem: Canvas {
+                readonly property real remaining: bar.codexRows[0]?.left ?? bar.antigravityQuota.left ?? -1
+                onRemainingChanged: requestPaint()
+                // Option 2: four segments on a compact capsule.
+                onPaint: {
+                    const c = getContext("2d"); c.reset();
+                    const x = width / 2, y = height / 2;
+                    const left = x - 10, right = x + 10, top = y - 5.5, bottom = y + 5.5;
+                    c.beginPath();
+                    c.moveTo(left + 5.5, top); c.lineTo(right - 5.5, top);
+                    c.quadraticCurveTo(right, top, right, y);
+                    c.quadraticCurveTo(right, bottom, right - 5.5, bottom);
+                    c.lineTo(left + 5.5, bottom);
+                    c.quadraticCurveTo(left, bottom, left, y);
+                    c.quadraticCurveTo(left, top, left + 5.5, top);
+                    c.closePath(); c.fillStyle = "#253345"; c.fill();
+                    c.lineWidth = 1; c.strokeStyle = "#6081a6"; c.stroke();
+                    const segments = remaining < 0 ? 0 : Math.ceil(Math.min(100, remaining) / 25);
+                    c.lineWidth = 1.65; c.lineCap = "round";
+                    for (let index = 0; index < 4; index++) {
+                        const px = x - 6 + 4 * index;
+                        c.strokeStyle = index < segments ? "#a9d6ff" : "#517294";
+                        c.beginPath(); c.moveTo(px, y - 2); c.lineTo(px, y + 2); c.stroke();
+                    }
+                }
+            }
         }
         GlassStatusChip {
             id: powerTrigger
@@ -258,72 +313,22 @@ PanelWindow {
         }
     }
 
-    PanelWindow {
-        id: popup
-        anchors { top: true; right: true }
-        margins { top: bar.dropdownTop; right: 8 }
-        exclusionMode: ExclusionMode.Ignore
-        readonly property bool triggerHovered: usage.hovered
-        readonly property bool pointerInside: usageHover.hovered
-        Item {
-            anchors.fill: parent
-            z: 10
-            HoverHandler { id: usageHover; blocking: false }
-        }
-        WlrLayershell.namespace: "rose-usage-preview"
-        implicitWidth: 322
-        implicitHeight: body.implicitHeight + 28
-        color: "transparent"
-        visible: false
-        onVisibleChanged: if (visible && !limits.running) limits.running = true
-        Rectangle {
-            anchors.fill: parent
-            z: -1
-            radius: 20
-            border.color: "#437c8597"
-            color: "#dd161820"
-        }
-
-        ColumnLayout {
-            id: body
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14 }
-            spacing: 7
-            RowLayout {
-                Layout.fillWidth: true
-                Label { Layout.fillWidth: true; text: "AI Usage"; color: bar.ink; font.bold: true; font.pixelSize: 16 }
-            }
-            Label { text: "CODEX"; color: bar.accent; font.pixelSize: 11; font.bold: true }
-            Label {
-                visible: limits.running || !bar.codexRows.length
-                text: limits.running ? "Checking…" : "Live limits unavailable"
-                color: bar.quiet
-            }
-            Repeater {
-                model: bar.codexRows
-                Label {
-                    required property var modelData
-                    text: modelData.label + "  ·  " + modelData.left + "% left" +
-                          (modelData.reset ? "  ·  " + Qt.formatDateTime(new Date(modelData.reset * 1000), "ddd HH:mm") : "")
-                    color: bar.ink
-                    font.pixelSize: 12
-                }
-            }
-            Chip {
-                text: "Open Codex usage"
-                onClicked: Qt.openUrlExternally("https://chatgpt.com/codex/settings/usage")
-            }
-            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: "#49434e" }
-            Chip {
-                text: "Claude  ↗  Usage settings"
-                onClicked: Qt.openUrlExternally("https://claude.ai/settings/usage")
-            }
-            Chip {
-                text: "Antigravity  ↗  Quota guide"
-                onClicked: Qt.openUrlExternally("https://antigravity.google/docs/cli/commands/usage/")
+    Process {
+        id: systemMonitor
+        command: ["/usr/bin/python3", Quickshell.shellDir + "/system_monitor.py"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { bar.systemStats = JSON.parse(text); }
+                catch (_) { bar.systemStats = {}; }
             }
         }
     }
-
+    Timer {
+        interval: 2200
+        repeat: true
+        running: dateDrawer.visible
+        onTriggered: if (!systemMonitor.running) systemMonitor.running = true
+    }
 
     component Drawer: PanelWindow {
         id: drawer
@@ -345,20 +350,13 @@ PanelWindow {
         implicitWidth: 330
         color: "transparent"
         visible: false
-        Rectangle {
+        GlassSurface {
             anchors.fill: parent
             z: -1
             radius: 20
-            border.color: "#437c8597"
-            gradient: Gradient {
-                GradientStop { position: 0; color: "#dc1e2028" }
-                GradientStop { position: 1; color: "#e113141b" }
-            }
-            Rectangle {
-                anchors { top: parent.top; left: parent.left; right: parent.right; topMargin: 2; leftMargin: 19; rightMargin: 19 }
-                height: 1
-                color: "#14ffffff"
-            }
+            solidSurface: bar.solidSurfaces
+            topOpacity: 0.88
+            bottomOpacity: 0.96
         }
     }
 
@@ -367,7 +365,12 @@ PanelWindow {
         triggerHovered: wifiTrigger.hovered
         rightOffset: 82
         implicitHeight: wifiBody.implicitHeight + 24
-        onVisibleChanged: { if (visible) bar.wifiError = ""; else confirmOff.visible = false; }
+        property var selectedNetwork: null
+        WlrLayershell.keyboardFocus: selectedNetwork ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        onVisibleChanged: {
+            if (visible) bar.wifiError = "";
+            else { confirmOff.visible = false; selectedNetwork = null; }
+        }
         ColumnLayout {
             id: wifiBody
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
@@ -405,30 +408,79 @@ PanelWindow {
             ListView {
                 id: accessPoints
                 Layout.fillWidth: true
-                Layout.preferredHeight: visible ? Math.min(208, count * 36 + (bar.visibleNetworks.some(n => n.connected) ? 9 : 0)) : 0
-                visible: Networking.wifiEnabled && count > 0
+                Layout.preferredHeight: visible ? Math.min(250, count * 36 + (bar.visibleNetworks.some(n => n.connected) ? 9 : 0) + (wireless.selectedNetwork ? 40 : 0)) : 0
+                visible: (Networking.wifiEnabled || bar.testMode) && count > 0
                 clip: true
                 spacing: 2
-                model: bar.visibleNetworks
+                model: bar.testMode ? [bar.testNetwork] : bar.visibleNetworks
                 ScrollBar.vertical: ScrollBar {}
-                delegate: GlassMenuRow {
+                delegate: Column {
+                    id: networkRow
                     required property var modelData
                     width: ListView.view.width - 7
-                    height: modelData.connected ? 43 : 34
-                    glyph: "wifi"
-                    marked: modelData.connected
-                    tile: marked
-                    detail: modelData.connected ? "Connected" : (modelData.known ? "Saved" : "")
-                    text: modelData.name
-                    onClicked: {
-                        bar.wifiError = "";
-                        if (modelData.connected) return;
-                        if (modelData.known || modelData.security === WifiSecurityType.Open) modelData.connect();
-                        else Quickshell.execDetached(["/usr/bin/kitty", "--title", "Wi-Fi setup", "/usr/bin/nmtui", "connect"]);
+                    spacing: 4
+                    readonly property bool expanded: wireless.selectedNetwork === modelData
+                    GlassMenuRow {
+                        width: parent.width
+                        height: networkRow.modelData.connected ? 43 : 34
+                        glyph: "wifi"
+                        marked: networkRow.modelData.connected
+                        tile: marked
+                        detail: networkRow.modelData.stateChanging ? "Connecting…" : (marked ? "Connected" : (networkRow.modelData.known ? "Saved" : ""))
+                        enabled: !networkRow.modelData.stateChanging
+                        text: networkRow.modelData.name
+                        onClicked: {
+                            const n = networkRow.modelData;
+                            bar.wifiError = "";
+                            if (n.connected) return;
+                            wireless.selectedNetwork = null;
+                            if (n.known || n.security === WifiSecurityType.Open || n.security === WifiSecurityType.Owe) {
+                                if (!bar.testMode) n.connect();
+                            } else if ([WifiSecurityType.Wpa2Psk, WifiSecurityType.WpaPsk, WifiSecurityType.Sae].includes(n.security)) {
+                                bar.keyboardPinned = true;
+                                wireless.selectedNetwork = n;
+                                Qt.callLater(() => { if (networkRow.expanded) password.forceActiveFocus(); });
+                            } else {
+                                bar.wifiError = "This network needs enterprise or advanced settings.";
+                            }
+                        }
+                    }
+                    RowLayout {
+                        width: parent.width
+                        visible: networkRow.expanded
+                        height: visible ? 36 : 0
+                        onVisibleChanged: if (!visible) password.clear()
+                        TextField {
+                            id: password
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            placeholderText: "Wi-Fi password"
+                            Accessible.name: "Wi-Fi password"
+                            echoMode: TextInput.Password
+                            inputMethodHints: Qt.ImhHiddenText | Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
+                            color: bar.ink
+                            placeholderTextColor: bar.quiet
+                            selectByMouse: true
+                            background: Rectangle { radius: 8; color: "#242938"; border.color: password.activeFocus ? bar.accent : "#505966" }
+                            onAccepted: if (joinButton.enabled) joinButton.clicked()
+                            Keys.onEscapePressed: wireless.selectedNetwork = null
+                        }
+                        Chip {
+                            id: joinButton
+                            text: "Join"
+                            enabled: password.length > 0
+                            onClicked: {
+                                const secret = password.text;
+                                password.clear();
+                                wireless.selectedNetwork = null;
+                                if (!bar.testMode) networkRow.modelData.connectWithPsk(secret);
+                            }
+                        }
+                        Chip { text: "Cancel"; onClicked: wireless.selectedNetwork = null }
                     }
                     Connections {
-                        target: modelData
-                        function onConnectionFailed(reason) { bar.wifiError = "Could not connect. Open Network Manager to check the connection."; }
+                        target: bar.testMode ? null : networkRow.modelData
+                        function onConnectionFailed(reason) { bar.wifiError = "Could not connect. Select the network to try again."; }
                     }
                 }
             }
@@ -500,12 +552,83 @@ PanelWindow {
     }
 
     Drawer {
+        id: usageDrawer
+        triggerHovered: usage.hovered
+        rightOffset: 44
+        implicitWidth: Math.min(310, bar.width - 16)
+        implicitHeight: usageCard.implicitHeight + 24
+        onVisibleChanged: if (visible) bar.refreshUsage()
+        UsageCard { quotaRows: bar.codexRows; checking: limits.running; antigravity: bar.antigravityQuota; checkingAntigravity: antigravityLimits.running;
+            id: usageCard
+            anchors { top: parent.top; left: parent.left; right: parent.right; margins: 12 }
+        }
+    }
+
+    Drawer {
         id: dateDrawer
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+        readonly property var outputAudio: Pipewire.defaultAudioSink?.audio ?? null
+        property int brightness: -1
+        property int pendingBrightness: -1
+        property bool brightnessFailed: false
+        PwObjectTracker { objects: dateDrawer.visible && Pipewire.defaultAudioSink ? [Pipewire.defaultAudioSink] : [] }
+        function readBrightness() {
+            if (!bar.testMode && !brightnessRead.running && !brightnessWrite.running && pendingBrightness < 0)
+                brightnessRead.running = true;
+        }
+        function setBrightness(percent) {
+            if (bar.testMode) return;
+            pendingBrightness = Math.max(5, Math.min(100, Math.round(percent)));
+            brightnessDebounce.restart();
+        }
+        Process {
+            id: brightnessRead
+            command: ["/usr/bin/brightnessctl", "-c", "backlight", "-m", "i"]
+            stdout: StdioCollector {
+                onStreamFinished: {
+                    const report = text.split(",")[3]?.trim();
+                    if (dateDrawer.pendingBrightness < 0 && !brightnessWrite.running)
+                        dateDrawer.brightness = report && report.endsWith("%") ? parseInt(report, 10) : -1;
+                }
+            }
+        }
+        Timer {
+            id: brightnessDebounce
+            interval: 75
+            onTriggered: {
+                if (brightnessWrite.running || brightnessRead.running) { restart(); return; }
+                const value = dateDrawer.pendingBrightness;
+                if (value < 0) return;
+                dateDrawer.pendingBrightness = -1;
+                dateDrawer.brightness = value;
+                dateDrawer.brightnessFailed = false;
+                brightnessWrite.command = ["/usr/bin/brightnessctl", "-c", "backlight", "-q", "set", value + "%"];
+                brightnessWrite.running = true;
+            }
+        }
+        Process {
+            id: brightnessWrite
+            onExited: exitCode => {
+                dateDrawer.brightnessFailed = exitCode !== 0;
+                Qt.callLater(dateDrawer.readBrightness);
+            }
+        }
+        Timer { interval: 1500; repeat: true; running: dateDrawer.visible && !bar.testMode; onTriggered: dateDrawer.readBrightness() }
         triggerHovered: dateTrigger.hovered
         centered: true
-        implicitWidth: Math.min(370, Math.max(260, bar.width - 20))
+        implicitWidth: Math.min(650, Math.max(270, bar.width - 20))
+        property int noticeIndex: 0
+        readonly property var items: Array.from(notices.trackedNotifications.values).reverse()
+        readonly property int safeIndex: Math.max(0, Math.min(noticeIndex, items.length - 1))
+        readonly property var notice: items[safeIndex] ?? null
         implicitHeight: dateBody.implicitHeight + 24
-        onVisibleChanged: if (visible) monthView.month = new Date(clock.date.getFullYear(), clock.date.getMonth(), 1)
+        onVisibleChanged: if (visible) {
+            noticeIndex = 0;
+            monthView.month = new Date(clock.date.getFullYear(), clock.date.getMonth(), 1);
+            readBrightness();
+            bar.refreshUsage();
+            if (!systemMonitor.running) systemMonitor.running = true;
+        }
         ColumnLayout {
             id: dateBody
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
@@ -514,61 +637,155 @@ PanelWindow {
                 Layout.fillWidth: true
                 Label { text: Qt.formatDate(clock.date, "dddd, d MMMM"); color: bar.ink; font.family: bar.face; font.pixelSize: 17; font.weight: Font.DemiBold; Layout.fillWidth: true }
             }
-            Pane {
+            GridLayout {
                 Layout.fillWidth: true
-                padding: 9
-                background: Rectangle { radius: 14; color: "#10ffffff"; border.color: "#1cffffff" }
-                contentItem: ColumnLayout {
-                    spacing: 3
-                    RowLayout {
+                columns: dateDrawer.width >= 520 ? 2 : 1
+                columnSpacing: 8
+                rowSpacing: 6
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: 1
+                    id: centerLeft
+                    Layout.minimumWidth: 0
+                    spacing: 6
+                    Pane {
                         Layout.fillWidth: true
-                        Chip { text: "‹"; Accessible.name: "Previous month"; onClicked: monthView.shift(-1) }
-                        Label {
-                            Layout.fillWidth: true
-                            horizontalAlignment: Text.AlignHCenter
-                            text: Qt.formatDate(monthView.month, "MMMM yyyy")
-                            color: bar.ink
-                        }
-                        Chip { text: "›"; Accessible.name: "Next month"; onClicked: monthView.shift(1) }
-                    }
-                    GridLayout {
-                        id: monthView
-                        property date month: new Date(clock.date.getFullYear(), clock.date.getMonth(), 1)
-                        readonly property int leading: (month.getDay() + 6) % 7
-                        readonly property int days: new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
-                        function shift(delta) { month = new Date(month.getFullYear(), month.getMonth() + delta, 1); }
-                        Layout.fillWidth: true
-                        columns: 7
-                        columnSpacing: 2
-                        rowSpacing: 1
-                        Repeater {
-                            model: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-                            Label {
-                                required property string modelData
+                        padding: 9
+                        background: Rectangle { radius: 14; color: "#282e3b"; border.color: "#3e4758" }
+                        contentItem: ColumnLayout {
+                            spacing: 3
+                            RowLayout {
                                 Layout.fillWidth: true
-                                horizontalAlignment: Text.AlignHCenter
-                                text: modelData; color: bar.quiet; font.pixelSize: 11
-                            }
-                        }
-                        Repeater {
-                            model: 42
-                            Rectangle {
-                                required property int index
-                                readonly property int day: index - monthView.leading + 1
-                                readonly property bool today: day === clock.date.getDate() &&
-                                    monthView.month.getMonth() === clock.date.getMonth() &&
-                                    monthView.month.getFullYear() === clock.date.getFullYear()
-                                Layout.fillWidth: true
-                                implicitHeight: 22
-                                radius: 9
-                                color: today ? bar.accent : "transparent"
+                                Chip { text: "‹"; Accessible.name: "Previous month"; onClicked: monthView.shift(-1) }
                                 Label {
-                                    anchors.centerIn: parent
-                                    text: parent.day >= 1 && parent.day <= monthView.days ? String(parent.day) : ""
-                                    color: parent.today ? "#22232a" : bar.ink
+                                    Layout.fillWidth: true
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: Qt.formatDate(monthView.month, "MMMM yyyy")
+                                    color: bar.ink
+                                }
+                                Chip { text: "›"; Accessible.name: "Next month"; onClicked: monthView.shift(1) }
+                            }
+                            GridLayout {
+                                id: monthView
+                                property date month: new Date(clock.date.getFullYear(), clock.date.getMonth(), 1)
+                                readonly property int leading: (month.getDay() + 6) % 7
+                                readonly property int days: new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
+                                function shift(delta) { month = new Date(month.getFullYear(), month.getMonth() + delta, 1); }
+                                Layout.fillWidth: true
+                                columns: 7
+                                columnSpacing: 2
+                                rowSpacing: 1
+                                Repeater {
+                                    model: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+                                    Label {
+                                        required property string modelData
+                                        Layout.fillWidth: true
+                                        horizontalAlignment: Text.AlignHCenter
+                                        text: modelData; color: bar.quiet; font.pixelSize: 11
+                                    }
+                                }
+                                Repeater {
+                                    model: 42
+                                    Rectangle {
+                                        required property int index
+                                        readonly property int day: index - monthView.leading + 1
+                                        readonly property bool today: day === clock.date.getDate() &&
+                                            monthView.month.getMonth() === clock.date.getMonth() &&
+                                            monthView.month.getFullYear() === clock.date.getFullYear()
+                                        Layout.fillWidth: true
+                                        implicitHeight: 22
+                                        radius: 9
+                                        color: today ? bar.accent : "transparent"
+                                        Label {
+                                            anchors.centerIn: parent
+                                            text: parent.day >= 1 && parent.day <= monthView.days ? String(parent.day) : ""
+                                            color: parent.today ? "#22232a" : bar.ink
+                                        }
+                                    }
                                 }
                             }
                         }
+                    }
+                    UsageCard { quotaRows: bar.codexRows; checking: limits.running; antigravity: bar.antigravityQuota; checkingAntigravity: antigravityLimits.running; showGauges: true; Layout.fillWidth: true; Layout.fillHeight: true }
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: 1
+                    id: centerRight
+                    Layout.minimumWidth: 0
+                    spacing: 6
+                    Pane {
+                        Layout.fillWidth: true
+                        padding: 10
+                        background: Rectangle { radius: 14; color: "#282e3b"; border.color: "#3e4758" }
+                        contentItem: ColumnLayout {
+                            spacing: 3
+                            Label { text: "Controls"; color: bar.ink; font.bold: true }
+                            GlassMenuRow {
+                                Layout.fillWidth: true; text: "Wi-Fi"; glyph: "wifi"; disclosure: true
+                                detail: Networking.wifiEnabled ? "On" : "Off"
+                                onClicked: bar.openPane(wireless, true)
+                            }
+                            GlassMenuRow {
+                                Layout.fillWidth: true; text: "Bluetooth"; glyph: "bluetooth"
+                                enabled: Bluetooth.defaultAdapter !== null
+                                detail: !Bluetooth.defaultAdapter ? "No adapter" : (Bluetooth.defaultAdapter.enabled ? "On" : "Off")
+                                onClicked: if (Bluetooth.defaultAdapter && !bar.testMode) Bluetooth.defaultAdapter.enabled = !Bluetooth.defaultAdapter.enabled
+                            }
+                        }
+                    }
+                    Pane {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        padding: 10
+                        background: Rectangle { radius: 14; color: "#282e3b"; border.color: "#3e4758" }
+                        contentItem: ColumnLayout {
+                            spacing: 4
+                            Label { text: "System Monitor"; color: bar.ink; font.bold: true }
+                            Repeater {
+                                model: [
+                                    ["CPU", "cpu"], ["RAM", "ram"], ["Swap", "swap"], ["Storage /", "storage"],
+                                    ["Network ↓", "download"], ["Network ↑", "upload"], ["Disk read", "read"], ["Disk write", "write"]
+                                ]
+                                RowLayout {
+                                    required property var modelData
+                                    Layout.fillWidth: true
+                                    Label { text: modelData[0]; Layout.fillWidth: true; color: bar.quiet; font.pixelSize: 12 }
+                                    Label { text: bar.systemStats[modelData[1]] ?? "—"; color: bar.ink; font.pixelSize: 12 }
+                                }
+                            }
+                            Item { Layout.fillHeight: true; Layout.minimumHeight: 0 }
+                        }
+                    }
+                }
+            }
+            GridLayout {
+                id: mediaControls
+                Layout.fillWidth: true
+                columns: dateDrawer.width >= 520 ? 2 : 1
+                columnSpacing: 8
+                rowSpacing: 6
+                MediaLevel {
+                    Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.minimumWidth: 0
+                    label: "Brightness"; minimum: 5
+                    level: dateDrawer.pendingBrightness >= 0 ? dateDrawer.pendingBrightness : dateDrawer.brightness
+                    available: dateDrawer.brightness >= 0
+                    statusText: dateDrawer.brightnessFailed ? "Could not set" : ""
+                    onAdjust: percent => dateDrawer.setBrightness(percent)
+                }
+                MediaLevel {
+                    Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.minimumWidth: 0
+                    label: "Volume"
+                    level: (dateDrawer.outputAudio?.volume ?? 0) * 100
+                    available: dateDrawer.outputAudio !== null
+                    statusText: dateDrawer.outputAudio?.muted ? "Muted" : ""
+                    onAdjust: percent => {
+                        const audio = dateDrawer.outputAudio;
+                        if (!audio || bar.testMode) return;
+                        audio.volume = percent / 100;
+                        if (audio.muted && percent > 0) audio.muted = false;
                     }
                 }
             }
@@ -576,50 +793,44 @@ PanelWindow {
             RowLayout {
                 Layout.fillWidth: true
                 GlassGlyph { symbol: "bell"; Layout.preferredWidth: 17; Layout.preferredHeight: 17 }
-                Label { text: "Notifications"; color: bar.ink; font.family: bar.face; font.pixelSize: 15; font.weight: Font.DemiBold; Layout.fillWidth: true }
+                Label { text: "Notifications"; color: bar.ink; font.bold: true; Layout.fillWidth: true }
                 Chip {
-                    visible: noticeList.count > 0
+                    visible: dateDrawer.items.length > 0
                     text: "Clear all"
-                    onClicked: Array.from(notices.trackedNotifications.values).forEach(n => n.dismiss())
+                    onClicked: dateDrawer.items.slice().forEach(n => n.dismiss())
                 }
             }
-            GlassMenuRow {
-                visible: noticeList.count === 0
+            Item {
                 Layout.fillWidth: true
-                tile: true
-                enabled: false
-                text: "No notifications"
-            }
-            ListView {
-                id: noticeList
-                Layout.fillWidth: true
-                Layout.preferredHeight: count ? Math.min(180, count * 57) : 0
-                visible: count > 0
-                clip: true
-                spacing: 3
-                model: notices.trackedNotifications
-                ScrollBar.vertical: ScrollBar {}
-                delegate: RowLayout {
-                    required property var modelData
-                    width: ListView.view.width - 8
-                    height: 54
+                Layout.preferredHeight: dateDrawer.items.length > 1 ? 70 : 59
+                Rectangle { visible: dateDrawer.items.length > 1; x: 12; y: 10; width: parent.width - 24; height: 57; radius: 12; color: "#363d4d" }
+                Rectangle { visible: dateDrawer.items.length > 1; x: 6; y: 5; width: parent.width - 12; height: 57; radius: 12; color: "#424b5d" }
+                Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top } height: 57; radius: 12; color: "#282d39"; border.color: "#3e4757" }
+                RowLayout {
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 8 }
+                    height: 41
                     ColumnLayout {
-                        Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 2
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        spacing: 2
                         Label {
-                            Layout.fillWidth: true
-                            text: modelData.summary || modelData.appName
-                            textFormat: Text.PlainText; elide: Text.ElideRight
+                            Layout.fillWidth: true; textFormat: Text.PlainText; elide: Text.ElideRight
+                            text: dateDrawer.notice?.summary || dateDrawer.notice?.appName || "No notifications"
                             color: bar.ink; font.bold: true
                         }
                         Label {
-                            Layout.fillWidth: true
-                            text: modelData.body
-                            textFormat: Text.PlainText; wrapMode: Text.Wrap
-                            maximumLineCount: 2; elide: Text.ElideRight
-                            color: bar.quiet; font.pixelSize: 11
+                            visible: !!dateDrawer.notice?.body
+                            Layout.fillWidth: true; textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
+                            text: dateDrawer.notice?.body || ""; color: bar.quiet; font.pixelSize: 11
                         }
                     }
-                    Chip { text: "×"; Accessible.name: "Dismiss notification"; onClicked: modelData.dismiss() }
+                    Chip {
+                        visible: dateDrawer.items.length > 1
+                        text: String(dateDrawer.safeIndex + 1) + "/" + dateDrawer.items.length + " ›"
+                        Accessible.name: "Next notification"
+                        onClicked: dateDrawer.noticeIndex = (dateDrawer.safeIndex + 1) % dateDrawer.items.length
+                    }
+                    Chip { visible: !!dateDrawer.notice; text: "×"; Accessible.name: "Dismiss notification"; onClicked: dateDrawer.notice?.dismiss() }
                 }
             }
         }
@@ -630,17 +841,47 @@ PanelWindow {
         id: appLauncher
         anchors { top: false; right: false; bottom: false; left: false }
         margins { top: 0; right: 0; bottom: 0; left: 0 }
-        implicitWidth: Math.min(350, bar.width - 16)
+        implicitWidth: Math.min(430, bar.width - 16)
         implicitHeight: launcherBody.implicitHeight + 24
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+        function appName(entry) { return String(entry.name || ""); }
+        function rank(entry, query) {
+            const name = appName(entry).toLocaleLowerCase();
+            const id = String(entry.id || "").toLocaleLowerCase();
+            const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+            if (!terms.length) return 1;
+            const combined = name + " " + String(entry.genericName || "").toLocaleLowerCase() + " " + id;
+            if (!terms.every(term => combined.includes(term))) return 0;
+            if (name === query.toLocaleLowerCase().trim()) return 4;
+            if (name.startsWith(terms[0])) return 3;
+            return terms.every(term => name.includes(term)) ? 2 : 1;
+        }
         readonly property var matches: {
-            const query = appSearch.text.trim().toLocaleLowerCase();
+            const query = appSearch.text;
             return Array.from(DesktopEntries.applications.values)
-                .filter(entry => entry.name && entry.command.length && (entry.name + " " + entry.genericName).toLocaleLowerCase().includes(query))
-                .sort((a,b) => a.name.localeCompare(b.name));
+                .filter(entry => entry.name && entry.command.length)
+                .map(entry => ({ entry, rank: rank(entry, query) }))
+                .filter(result => result.rank > 0)
+                .sort((a,b) => b.rank - a.rank || a.entry.name.localeCompare(b.entry.name))
+                .map(result => result.entry);
+        }
+        function select(offset) {
+            if (!appList.count) return;
+            appList.currentIndex = Math.max(0, Math.min(appList.count - 1, appList.currentIndex + offset));
+            appList.positionViewAtIndex(appList.currentIndex, ListView.Contain);
+        }
+        function icon(entry) {
+            const icons = ({
+                "firefox": "/usr/share/icons/hicolor/128x128/apps/firefox.png",
+                "kitty": "/usr/share/icons/hicolor/scalable/apps/kitty.svg",
+                "org.xfce.thunar": "/usr/share/icons/hicolor/scalable/apps/org.xfce.thunar.svg",
+                "chatgpt": "/usr/share/pixmaps/chatgpt.png"
+            });
+            const path = Object.prototype.hasOwnProperty.call(icons, entry.icon) ? icons[entry.icon] : "";
+            return path ? "file://" + path : entry.icon ? Quickshell.iconPath(entry.icon, true) : "";
         }
         function launch(entry) {
-            if (!entry) return;
+            if (!entry || bar.testMode) return;
             visible = false;
             if (entry.runInTerminal)
                 Quickshell.execDetached({command: ["/usr/bin/kitty", ...entry.command], workingDirectory: entry.workingDirectory});
@@ -648,6 +889,8 @@ PanelWindow {
         }
         onVisibleChanged: if (visible) {
             appSearch.text = "";
+            appList.currentIndex = 0;
+            appList.positionViewAtBeginning();
             Qt.callLater(() => { if (visible) appSearch.forceActiveFocus(); });
         }
         ColumnLayout {
@@ -662,24 +905,34 @@ PanelWindow {
             TextField {
                 id: appSearch
                 Layout.fillWidth: true
-                placeholderText: "Search applications"
+                implicitHeight: 40
+                leftPadding: 13
+                placeholderText: "Search installed apps"
                 placeholderTextColor: bar.quiet
                 color: bar.ink
                 selectionColor: "#315d92"
                 font.family: bar.face
                 Accessible.name: "Search applications"
-                background: Rectangle { radius: 9; color: "#20000000"; border.width: 1; border.color: appSearch.activeFocus ? "#7193c1" : "#4154677c" }
+                background: Rectangle { radius: 10; color: "#131823"; border.width: appSearch.activeFocus ? 2 : 1; border.color: appSearch.activeFocus ? bar.accent : "#65748a" }
                 onTextChanged: appList.currentIndex = 0
                 onAccepted: appLauncher.launch(appLauncher.matches[appList.currentIndex])
                 Keys.onEscapePressed: appLauncher.visible = false
-                Keys.onDownPressed: { if (appList.count) appList.currentIndex = Math.min(appList.count - 1, appList.currentIndex + 1); }
-                Keys.onUpPressed: { if (appList.count) appList.currentIndex = Math.max(0, appList.currentIndex - 1); }
+                Keys.onDownPressed: appLauncher.select(1)
+                Keys.onUpPressed: appLauncher.select(-1)
             }
-            Label { visible: appList.count === 0; text: "No matching applications"; color: bar.quiet }
+            Label {
+                visible: appList.count === 0
+                Layout.fillWidth: true
+                Layout.preferredHeight: 60
+                verticalAlignment: Text.AlignVCenter
+                horizontalAlignment: Text.AlignHCenter
+                text: "No matching apps"
+                color: bar.quiet
+            }
             ListView {
                 id: appList
                 Layout.fillWidth: true
-                Layout.preferredHeight: count > 0 ? Math.min(288, count * 36) : 0
+                Layout.preferredHeight: count > 0 ? Math.min(294, count * 42) : 0
                 model: appLauncher.matches
                 currentIndex: 0
                 clip: true
@@ -689,20 +942,25 @@ PanelWindow {
                     required property var modelData
                     required property int index
                     width: ListView.view.width - 8
-                    height: 36
+                    height: 42
                     hoverEnabled: true
                     Accessible.name: modelData.name
                     background: Rectangle {
                         radius: 8
-                        color: appRow.index === appList.currentIndex || appRow.hovered ? "#2b789bd3" : "transparent"
+                        color: appRow.index === appList.currentIndex ? "#365677" : appRow.hovered ? "#303b4e" : "transparent"
+                        border.width: appRow.visualFocus ? 2 : 0
+                        border.color: bar.accent
                     }
                     contentItem: RowLayout {
                         spacing: 9
-                        Image {
-                            source: appRow.modelData.icon ? Quickshell.iconPath(appRow.modelData.icon, true) : ""
-                            Layout.preferredWidth: 19; Layout.preferredHeight: 19
-                            sourceSize.width: 19; sourceSize.height: 19
-                            fillMode: Image.PreserveAspectFit
+                        AppGlassIcon {
+                            Layout.preferredWidth: 27
+                            Layout.preferredHeight: 27
+                            artwork: appLauncher.icon(appRow.modelData)
+                            appKey: ({ "org.xfce.thunar": "files", "kitty": "terminal", "firefox": "firefox", "chatgpt": "chatgpt" })[appRow.modelData.icon] || ""
+                            fallbackLabel: appRow.modelData.name
+                            illuminated: appRow.hovered || appRow.visualFocus
+                            solidSurface: bar.solidSurfaces
                         }
                         Text {
                             Layout.fillWidth: true
@@ -711,9 +969,11 @@ PanelWindow {
                             elide: Text.ElideRight
                         }
                     }
+                    Keys.onEscapePressed: appLauncher.visible = false
                     onClicked: appLauncher.launch(modelData)
                 }
             }
+            Label { text: "↑ ↓ Select     ↵ Open     Esc Close"; color: bar.quiet; font.pixelSize: 11 }
         }
     }
 
@@ -788,8 +1048,8 @@ PanelWindow {
 
     IpcHandler {
         target: "preview"
-        function showUsage(): void { bar.openPane(popup, true); }
-        function hideUsage(): void { popup.visible = false }
+        function showUsage(): void { bar.openPane(usageDrawer, true); }
+        function hideUsage(): void { usageDrawer.visible = false }
         function showWifi(): void { bar.openPane(wireless, true); }
         function showBattery(): void { bar.openPane(battery, true); }
         function showDate(): void { bar.openPane(dateDrawer, true); }
@@ -801,13 +1061,21 @@ PanelWindow {
             return JSON.stringify([p.x,p.y,item.width,item.height]);
         }
         function hoverState(): string {
-            return JSON.stringify([wireless, battery, dateDrawer, popup].map(p =>
+            return JSON.stringify([wireless, battery, dateDrawer, usageDrawer].map(p =>
                 [p.visible, p.triggerHovered, p.pointerInside]).concat([[closeDelay.running, openDelay.running]]));
         }
         function showPowerMenu(): void { bar.openPane(powerMenu, true); }
         function hidePowerMenu(): void { powerMenu.visible = false; }
         function showLauncher(): void { bar.openPane(appLauncher, true); }
         function hideLauncher(): void { appLauncher.visible = false; }
+        function toggleLauncher(): void {
+            if (appLauncher.visible) appLauncher.visible = false;
+            else bar.openPane(appLauncher, true);
+        }
+        function launcherSearch(query: string): string {
+            appSearch.text = query;
+            return JSON.stringify({ count: appLauncher.matches.length, first: appLauncher.matches[0]?.name ?? "" });
+        }
         function launcherState(): string {
             return JSON.stringify([appLauncher.visible, appLauncher.width, appLauncher.height,
                 appLauncher.implicitHeight, appSearch.activeFocus, bar.keyboardPinned]);
@@ -821,6 +1089,20 @@ PanelWindow {
         function notificationCount(): int { return notices.trackedNotifications.values.length; }
         function powerAvailable(): bool { return bar.powerReady; }
         function performanceAvailable(): bool { return PowerProfiles.hasPerformanceProfile; }
+        function dockIconsReady(): int { return appDock.loadedIconCount(); }
+        function dockState(): string { return JSON.stringify({ fills: appDock.appFillsScreen, shown: appDock.shown, edge: appDock.edgeReveal }); }
+        function detailState(): string {
+            return JSON.stringify({ antigravity: bar.antigravityQuota.state ?? null, codexRows: bar.codexRows.length, center: dateDrawer.visible, usageMenu: usageDrawer.visible, usageHeight: usageDrawer.height, width: dateDrawer.width, height: dateDrawer.height,
+                stats: Object.keys(bar.systemStats).length, notifications: dateDrawer.items.length, left: centerLeft.height, right: centerRight.height, wifiHeight: wireless.height,
+                selectedWifi: !!wireless.selectedNetwork, media: {
+                    brightness: dateDrawer.brightness, volume: dateDrawer.outputAudio?.volume ?? null,
+                    columns: mediaControls.columns, height: mediaControls.height
+                } });
+        }
+        function previewWifiForm(): void {
+            if (bar.testMode) { bar.openPane(wireless, true); wireless.selectedNetwork = bar.testNetwork; }
+        }
+        function closeWifiForm(): void { if (bar.testMode) wireless.selectedNetwork = null; }
         function wifiAvailable(): bool { return bar.wifiDevice !== null; }
     }
 }

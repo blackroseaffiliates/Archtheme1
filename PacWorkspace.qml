@@ -6,6 +6,7 @@ Button {
     property int number: 1
     property string character: "dot"
     property bool chomp: false
+    property bool reduceMotion: false
     property int paletteIndex: (number - 1) % 4
     hoverEnabled: true
     implicitWidth: character === "dot" ? 16 : 29
@@ -13,7 +14,7 @@ Button {
     padding: 0
     Accessible.name: "Workspace " + number + (character === "pac" ? ", active" : character === "ghost" ? ", has windows" : ", empty")
     onCharacterChanged: {
-        chomp = character === "pac";
+        chomp = character === "pac" && !reduceMotion;
         if (chomp) bite.restart();
     }
     Timer { id: bite; interval: 115; onTriggered: item.chomp = false }
