@@ -100,8 +100,8 @@ PanelWindow {
         visible: dock.shown
         radius: 19
         solidSurface: dock.solidSurfaces
-        topOpacity: 0.74
-        bottomOpacity: 0.88
+        topOpacity: 0.84
+        bottomOpacity: 0.90
     }
     RowLayout {
         id: row
@@ -127,9 +127,9 @@ PanelWindow {
                 Layout.preferredHeight: 50
                 background: Rectangle {
                     radius: 12
-                    color: tile.hovered || tile.visualFocus ? "#354052" : "transparent"
+                    color: tile.hovered || tile.visualFocus ? "#292929" : "transparent"
                     border.width: tile.visualFocus ? 2 : 0
-                    border.color: "#8fc7ff"
+                    border.color: "#e7e7e7"
                 }
                 contentItem: Item {
                     AppGlassIcon {
@@ -152,7 +152,7 @@ PanelWindow {
                         width: 4
                         height: 4
                         radius: 2
-                        color: "#8fc7ff"
+                        color: "#e1e1e1"
                         visible: tile.windows.length > 0
                     }
                 }

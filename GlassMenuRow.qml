@@ -16,11 +16,11 @@ Button {
     Accessible.name: text + (detail.length ? ", " + detail : "") + (marked ? ", selected" : "")
     background: Rectangle {
         radius: control.tile ? 12 : 8
-        color: control.pressed ? "#466a8abb" :
+        color: control.pressed ? "#484848" :
                control.hovered ? "#16ffffff" :
                control.tile ? "#16ffffff" : "transparent"
         border.width: control.visualFocus ? 1 : 0
-        border.color: "#8fc7ff"
+        border.color: "#58d8d2"
         opacity: control.enabled ? 1 : .65
     }
     contentItem: RowLayout {
@@ -30,7 +30,7 @@ Button {
             implicitWidth: 25
             implicitHeight: 25
             radius: 12.5
-            color: control.marked ? "#315d92" : "#16ffffff"
+            color: control.marked ? "#28504f" : "#16ffffff"
             GlassGlyph { anchors.centerIn: parent; width: 15; height: 15; symbol: control.glyph }
         }
         ColumnLayout {

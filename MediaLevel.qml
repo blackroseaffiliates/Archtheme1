@@ -7,11 +7,12 @@ Pane {
     required property string label
     required property real level
     property int minimum: 0
+    property color accent: "#58d8d2"
     property bool available: true
     property string statusText: ""
     signal adjust(real percent)
     padding: 9
-    background: Rectangle { radius: 14; color: "#282e3b"; border.color: "#3e4758" }
+    background: Rectangle { radius: 14; color: "#222222"; border.color: "#404040" }
     contentItem: ColumnLayout {
         spacing: 3
         RowLayout {
@@ -34,8 +35,8 @@ Pane {
             background: Rectangle {
                 x: control.leftPadding
                 y: control.topPadding + (control.availableHeight-height)/2
-                width: control.availableWidth; height: 7; radius: 4; color: "#444e60"
-                Rectangle { width: parent.width * control.visualPosition; height: parent.height; radius: 4; color: "#8fc7ff" }
+                width: control.availableWidth; height: 7; radius: 4; color: "#474747"
+                Rectangle { width: parent.width * control.visualPosition; height: parent.height; radius: 4; color: card.accent }
             }
             handle: Rectangle {
                 x: control.leftPadding + control.visualPosition * (control.availableWidth-width)
@@ -43,7 +44,7 @@ Pane {
                 width: 15; height: 15; radius: 8
                 color: control.enabled ? "#f1f6ff" : "#858d9a"
                 border.width: control.visualFocus ? 2 : 1
-                border.color: control.visualFocus ? "#378fdc" : "#8396af"
+                border.color: control.visualFocus ? card.accent : "#818181"
             }
         }
     }

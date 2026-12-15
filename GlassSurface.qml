@@ -6,10 +6,10 @@ Rectangle {
     property bool solidSurface: false
     property real topOpacity: 0.80
     property real bottomOpacity: 0.90
-    property color upperTone: "#343c49"
-    property color lowerTone: "#181d27"
+    property color upperTone: "#262626"
+    property color lowerTone: "#0d0d0d"
     border.width: 1
-    border.color: solidSurface ? "#526071" : "#6c8795aa"
+    border.color: solidSurface ? "#505050" : "#55858585"
     gradient: Gradient {
         GradientStop {
             position: 0
@@ -27,6 +27,6 @@ Rectangle {
         anchors.rightMargin: anchors.leftMargin
         height: 1
         radius: 1
-        color: surface.solidSurface ? "#475362" : "#38d9e8ff"
+        color: surface.solidSurface ? "#454545" : "#2effffff"
     }
 }

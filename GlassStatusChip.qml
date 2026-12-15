@@ -4,14 +4,15 @@ import QtQuick.Controls.Basic
 Button {
     id: statusChip
     property bool selected: false
+    property string menuFont: "Adwaita Sans"
     implicitHeight: 28
-    padding: 8
+    padding: 7
     hoverEnabled: true
     background: Rectangle {
-        color: statusChip.selected ? "#4747658e" : (statusChip.hovered || statusChip.visualFocus ? "#30ffffff" : "transparent")
+        color: statusChip.selected ? "#303030" : (statusChip.hovered || statusChip.visualFocus ? "#202020" : "transparent")
         border.width: statusChip.visualFocus || statusChip.selected ? 1 : 0
-        border.color: statusChip.visualFocus ? "#8fc7ff" : "#526281a8"
-        radius: height / 2
+        border.color: statusChip.visualFocus ? "#e7e7e7" : "#464646"
+        radius: 8
     }
     property string glyph: ""
     property string hint: ""
@@ -43,8 +44,9 @@ Button {
                 visible: text.length > 0
                 text: statusChip.text
                 color: "#f5f7fc"
-                font.family: "Adwaita Sans"
+                font.family: statusChip.menuFont
                 font.pixelSize: 12
+                font.letterSpacing: 0.15
                 font.weight: Font.Medium
                 height: 16
                 verticalAlignment: Text.AlignVCenter

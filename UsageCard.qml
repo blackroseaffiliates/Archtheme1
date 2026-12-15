@@ -13,7 +13,7 @@ Pane {
     property color quiet: "#ccd3df"
     property color accent: "#8fc7ff"
     padding: 10
-    background: Rectangle { radius: 14; color: "#10ffffff"; border.color: "#1cffffff" }
+    background: Rectangle { radius: 14; color: "#222222"; border.color: "#404040" }
     contentItem: ColumnLayout {
         spacing: 5
         Label { text: "AI Usage"; color: card.ink; font.bold: true }
@@ -50,7 +50,7 @@ Pane {
                     const c = getContext("2d");
                     c.reset();
                     c.lineWidth = 1.6;
-                    c.strokeStyle = "#526174";
+                    c.strokeStyle = "#606060";
                     c.beginPath(); c.arc(7, 7, 5, 0, Math.PI * 2); c.stroke();
                     if (progress >= 0) {
                         c.strokeStyle = card.accent;

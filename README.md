@@ -26,14 +26,16 @@ To start it automatically, add this line once at the end of your existing `~/.co
 dofile((os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/quickshell/archtheme1/hyprland/archtheme1.lua")
 ```
 
-The snippet enables the menu bar and dock at login and supplies its frosted layer rules. It also sets Hyprland's shared blur radius and passes, which can affect other surfaces that already use blur. It does not change keymaps, application opacity, or monitor layout. Remove the `dofile` line to undo integration.
+The snippet enables the menu bar and dock at login and supplies its frosted layer rules. It also sets Hyprland's shared blur radius and passes, which can affect other surfaces that already use blur. It sets focused, unfocused, and fullscreen window opacity to 96%, 93%, and 98%, respectively. It does not change keymaps or monitor layout. Remove the `dofile` line to undo integration.
 
 If you use a custom `XDG_CONFIG_HOME`, clone into its `quickshell/archtheme1` folder instead. The Arch icon is loaded from Arch's installed filesystem artwork; it is not bundled here.
 
 ### Optional desktop integration
 
 - Bind your app launcher shortcut to `qs ipc -p "$HOME/.config/quickshell/archtheme1/shell.qml" call preview toggleLauncher`, adjusting the path if you cloned elsewhere.
-- The original Files and Terminal SVGs in `glass-icons/` can also be used in a user-local GTK icon theme. Use the folder artwork for `org.xfce.thunar` and `folder`, and the Terminal artwork for `kitty` and `utilities-terminal`; inherit Adwaita and hicolor for all other icons. The repository does not install GTK settings or modify SDDM or the lock screen.
+- The original Files and Terminal SVGs in `glass-icons/` can also be used in a user-local GTK icon theme. Use the folder artwork for `org.xfce.thunar` and `folder`, and the Terminal artwork for `kitty` and `utilities-terminal`; inherit Adwaita and hicolor for all other icons. The repository does not automatically install user GTK settings or modify SDDM or the lock screen.
+
+- For macOS-style GTK window buttons, copy `gtk/window-controls.css` into your user config for GTK 3 or GTK 4 and import it at the top of that toolkit’s `gtk.css`. Set `gtk-decoration-layout=close,minimize,maximize:` under `[Settings]`. This applies to apps that use GTK title bars; Qt and custom chrome do not inherit it.
 
 ### Optional services
 

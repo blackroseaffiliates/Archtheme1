@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Hyprland
@@ -18,7 +19,10 @@ PanelWindow {
     RoseDock { id: appDock; reduceMotion: bar.reduceMotion; solidSurfaces: bar.solidSurfaces }
     property color ink: "#f5f7fc"
     property color quiet: "#cbd5e3"
-    property color accent: "#8fc7ff"
+    property color accent: "#58d8d2"
+    property color accentInk: "#102524"
+    property color cardFill: "#222222"
+    property color cardEdge: "#404040"
     property string face: "Adwaita Sans"
     property string batteryText: "Battery"
     property bool powerReady: false
@@ -97,8 +101,8 @@ PanelWindow {
         keepOnReload: true
         persistenceSupported: true
         onNotification: n => {
-            const current = Array.from(notices.trackedNotifications.values);
-            if (current.length >= 50) current[0].expire();
+            // Keep ordinary notifications until dismissed or withdrawn by their sender.
+            // No local expiry timer; transient events explicitly opt out of history.
             n.tracked = !n.transient;
         }
     }
@@ -123,14 +127,17 @@ PanelWindow {
     }
     anchors { top: true; left: true; right: true }
     implicitHeight: 38
+    readonly property int menuControlHeight: 28
     color: "transparent"
     GlassSurface {
         anchors { fill: parent; leftMargin: 6; rightMargin: 6; topMargin: 2; bottomMargin: 2 }
         z: -1
         radius: 15
         solidSurface: bar.solidSurfaces
-        upperTone: "#303641"
-        lowerTone: "#13171f"
+        upperTone: "#222222"
+        lowerTone: "#090909"
+        topOpacity: 0.86
+        bottomOpacity: 0.91
     }
     WlrLayershell.namespace: "rose-panel-preview"
 
@@ -180,9 +187,9 @@ PanelWindow {
             verticalAlignment: Text.AlignVCenter
         }
         background: Rectangle {
-            color: chip.selected ? "#4747658e" : (chip.hovered || chip.visualFocus ? "#30ffffff" : "transparent")
+            color: chip.selected ? "#303030" : (chip.hovered || chip.visualFocus ? "#202020" : "transparent")
             border.width: chip.visualFocus || chip.selected ? 1 : 0
-            border.color: chip.visualFocus ? bar.accent : "#526281a8"
+            border.color: chip.visualFocus ? "#e7e7e7" : "#464646"
             radius: height / 2
         }
     }
@@ -192,15 +199,22 @@ PanelWindow {
         spacing: 2
         Button {
             id: archTrigger
-            width: 32; height: 28; padding: 5
+            width: 32; height: bar.menuControlHeight; padding: 5
             hoverEnabled: true
             Accessible.name: "Open applications menu"
-            background: Rectangle { radius: 14; color: archTrigger.hovered || appLauncher.visible ? "#30ffffff" : "transparent" }
+            background: Rectangle {
+                radius: 8
+                color: appLauncher.visible ? "#303030" : archTrigger.hovered || archTrigger.visualFocus ? "#202020" : "transparent"
+                border.width: archTrigger.visualFocus ? 1 : 0
+                border.color: "#e7e7e7"
+            }
             contentItem: Image {
                 source: "file:///usr/share/pixmaps/archlinux-logo.svg"
                 fillMode: Image.PreserveAspectFit
                 sourceSize.width: 24
                 sourceSize.height: 24
+                layer.enabled: true
+                layer.effect: MultiEffect { colorization: 1.0; colorizationColor: "#eeeeee" }
             }
             onClicked: {
                 if (appLauncher.visible) appLauncher.visible = false;
@@ -213,6 +227,7 @@ PanelWindow {
             PacWorkspace {
                 required property int modelData
                 number: modelData
+                height: bar.menuControlHeight
                 reduceMotion: bar.reduceMotion
                 character: bar.workspaceCharacter(modelData)
                 onClicked: Hyprland.dispatch(Hyprland.usingLua
@@ -224,10 +239,11 @@ PanelWindow {
 
     GlassStatusChip {
         id: dateTrigger
+        height: bar.menuControlHeight
         anchors.centerIn: parent
         glyph: notices.trackedNotifications.values.length ? "bell" : "calendar"
         hint: "Calendar and notifications"
-        text: Qt.formatDateTime(clock.date, bar.width >= 700 ? "ddd d MMM  ·  HH:mm" : "HH:mm") +
+        text: Qt.formatDateTime(clock.date, bar.width >= 700 ? "ddd d MMM   HH:mm" : "HH:mm") +
             (notices.trackedNotifications.values.length ? "  •" : "")
         Accessible.name: "Open calendar and notifications"
         selected: dateDrawer.visible
@@ -241,6 +257,7 @@ PanelWindow {
         spacing: 4
         GlassStatusChip {
             id: wifiTrigger
+            height: bar.menuControlHeight
             glyph: Networking.wifiEnabled ? "wifi" : "wifi-off"
             hint: Networking.wifiEnabled ? "Wi-Fi settings" : "Wi-Fi is off"
             selected: wireless.visible
@@ -250,6 +267,7 @@ PanelWindow {
         }
         GlassStatusChip {
             id: batteryTrigger
+            height: bar.menuControlHeight
             glyph: "battery"
             hint: bar.batteryText + " · Power profiles"
             charge: parseInt(bar.batteryText.match(/[0-9]+/)?.[0] ?? "-1", 10)
@@ -263,7 +281,7 @@ PanelWindow {
         Chip {
             id: usage
             implicitWidth: 39
-            implicitHeight: 32
+            height: bar.menuControlHeight
             padding: 3
             Accessible.name: bar.codexRows.length ? "AI usage, Codex" : bar.antigravityQuota.state === "ready" ? "AI usage, Antigravity weekly" : "AI usage, quota unavailable"
             selected: usageDrawer.visible
@@ -288,13 +306,13 @@ PanelWindow {
                     c.lineTo(left + 5.5, bottom);
                     c.quadraticCurveTo(left, bottom, left, y);
                     c.quadraticCurveTo(left, top, left + 5.5, top);
-                    c.closePath(); c.fillStyle = "#253345"; c.fill();
-                    c.lineWidth = 1; c.strokeStyle = "#6081a6"; c.stroke();
+                    c.closePath(); c.fillStyle = "#242424"; c.fill();
+                    c.lineWidth = 1; c.strokeStyle = "#929292"; c.stroke();
                     const segments = remaining < 0 ? 0 : Math.ceil(Math.min(100, remaining) / 25);
                     c.lineWidth = 1.65; c.lineCap = "round";
                     for (let index = 0; index < 4; index++) {
                         const px = x - 6 + 4 * index;
-                        c.strokeStyle = index < segments ? "#a9d6ff" : "#517294";
+                        c.strokeStyle = index < segments ? "#f4f4f4" : "#646464";
                         c.beginPath(); c.moveTo(px, y - 2); c.lineTo(px, y + 2); c.stroke();
                     }
                 }
@@ -302,6 +320,7 @@ PanelWindow {
         }
         GlassStatusChip {
             id: powerTrigger
+            height: bar.menuControlHeight
             glyph: "power"
             hint: "Power menu"
             selected: powerMenu.visible
@@ -388,7 +407,7 @@ PanelWindow {
                     }
                 }
             }
-            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: "#24c7d0e0" }
+            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: "#24e0e0e0" }
             RowLayout {
                 id: confirmOff
                 visible: false
@@ -461,7 +480,7 @@ PanelWindow {
                             color: bar.ink
                             placeholderTextColor: bar.quiet
                             selectByMouse: true
-                            background: Rectangle { radius: 8; color: "#242938"; border.color: password.activeFocus ? bar.accent : "#505966" }
+                            background: Rectangle { radius: 8; color: "#242424"; border.color: password.activeFocus ? bar.accent : "#505050" }
                             onAccepted: if (joinButton.enabled) joinButton.clicked()
                             Keys.onEscapePressed: wireless.selectedNetwork = null
                         }
@@ -493,7 +512,7 @@ PanelWindow {
                 text: bar.wifiError; color: bar.accent
                 Layout.fillWidth: true; wrapMode: Text.WordWrap
             }
-            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: "#24c7d0e0" }
+            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: "#24e0e0e0" }
             GlassMenuRow {
                 Layout.fillWidth: true
                 text: "Network Settings…"
@@ -519,7 +538,7 @@ PanelWindow {
                 Label { text: "Battery"; color: bar.ink; font.family: bar.face; font.pixelSize: 17; font.weight: Font.DemiBold; Layout.fillWidth: true }
                 Label { text: bar.batteryText.replace(/^Battery /, ""); color: bar.quiet; font.family: bar.face; font.pixelSize: 13 }
             }
-            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: "#24c7d0e0" }
+            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: "#24e0e0e0" }
             Label {
                 text: "ENERGY MODE"; color: bar.quiet; font.family: bar.face; font.pixelSize: 10; font.weight: Font.DemiBold
                 Layout.topMargin: 4; Layout.leftMargin: 5
@@ -558,7 +577,7 @@ PanelWindow {
         implicitWidth: Math.min(310, bar.width - 16)
         implicitHeight: usageCard.implicitHeight + 24
         onVisibleChanged: if (visible) bar.refreshUsage()
-        UsageCard { quotaRows: bar.codexRows; checking: limits.running; antigravity: bar.antigravityQuota; checkingAntigravity: antigravityLimits.running;
+        UsageCard { accent: bar.accent; quotaRows: bar.codexRows; checking: limits.running; antigravity: bar.antigravityQuota; checkingAntigravity: antigravityLimits.running;
             id: usageCard
             anchors { top: parent.top; left: parent.left; right: parent.right; margins: 12 }
         }
@@ -617,13 +636,12 @@ PanelWindow {
         triggerHovered: dateTrigger.hovered
         centered: true
         implicitWidth: Math.min(650, Math.max(270, bar.width - 20))
-        property int noticeIndex: 0
         readonly property var items: Array.from(notices.trackedNotifications.values).reverse()
-        readonly property int safeIndex: Math.max(0, Math.min(noticeIndex, items.length - 1))
-        readonly property var notice: items[safeIndex] ?? null
+        readonly property var notice: items[0] ?? null
+        function dismissTop() { notice?.dismiss(); }
+        function clearStack() { items.slice().forEach(n => n.dismiss()); }
         implicitHeight: dateBody.implicitHeight + 24
         onVisibleChanged: if (visible) {
-            noticeIndex = 0;
             monthView.month = new Date(clock.date.getFullYear(), clock.date.getMonth(), 1);
             readBrightness();
             bar.refreshUsage();
@@ -635,7 +653,7 @@ PanelWindow {
             spacing: 6
             RowLayout {
                 Layout.fillWidth: true
-                Label { text: Qt.formatDate(clock.date, "dddd, d MMMM"); color: bar.ink; font.family: bar.face; font.pixelSize: 17; font.weight: Font.DemiBold; Layout.fillWidth: true }
+                Label { text: Qt.formatDate(clock.date, "dddd, d MMMM"); color: bar.accent; font.family: bar.face; font.pixelSize: 17; font.weight: Font.DemiBold; Layout.fillWidth: true }
             }
             GridLayout {
                 Layout.fillWidth: true
@@ -652,7 +670,7 @@ PanelWindow {
                     Pane {
                         Layout.fillWidth: true
                         padding: 9
-                        background: Rectangle { radius: 14; color: "#282e3b"; border.color: "#3e4758" }
+                        background: Rectangle { radius: 14; color: bar.cardFill; border.color: bar.cardEdge }
                         contentItem: ColumnLayout {
                             spacing: 3
                             RowLayout {
@@ -700,14 +718,14 @@ PanelWindow {
                                         Label {
                                             anchors.centerIn: parent
                                             text: parent.day >= 1 && parent.day <= monthView.days ? String(parent.day) : ""
-                                            color: parent.today ? "#22232a" : bar.ink
+                                            color: parent.today ? bar.accentInk : bar.ink
                                         }
                                     }
                                 }
                             }
                         }
                     }
-                    UsageCard { quotaRows: bar.codexRows; checking: limits.running; antigravity: bar.antigravityQuota; checkingAntigravity: antigravityLimits.running; showGauges: true; Layout.fillWidth: true; Layout.fillHeight: true }
+                    UsageCard { accent: bar.accent; quotaRows: bar.codexRows; checking: limits.running; antigravity: bar.antigravityQuota; checkingAntigravity: antigravityLimits.running; showGauges: true; Layout.fillWidth: true; Layout.fillHeight: true }
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -719,7 +737,7 @@ PanelWindow {
                     Pane {
                         Layout.fillWidth: true
                         padding: 10
-                        background: Rectangle { radius: 14; color: "#282e3b"; border.color: "#3e4758" }
+                        background: Rectangle { radius: 14; color: bar.cardFill; border.color: bar.cardEdge }
                         contentItem: ColumnLayout {
                             spacing: 3
                             Label { text: "Controls"; color: bar.ink; font.bold: true }
@@ -740,7 +758,7 @@ PanelWindow {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         padding: 10
-                        background: Rectangle { radius: 14; color: "#282e3b"; border.color: "#3e4758" }
+                        background: Rectangle { radius: 14; color: bar.cardFill; border.color: bar.cardEdge }
                         contentItem: ColumnLayout {
                             spacing: 4
                             Label { text: "System Monitor"; color: bar.ink; font.bold: true }
@@ -769,7 +787,7 @@ PanelWindow {
                 rowSpacing: 6
                 MediaLevel {
                     Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.minimumWidth: 0
-                    label: "Brightness"; minimum: 5
+                    label: "Brightness"; minimum: 5; accent: bar.accent
                     level: dateDrawer.pendingBrightness >= 0 ? dateDrawer.pendingBrightness : dateDrawer.brightness
                     available: dateDrawer.brightness >= 0
                     statusText: dateDrawer.brightnessFailed ? "Could not set" : ""
@@ -777,7 +795,7 @@ PanelWindow {
                 }
                 MediaLevel {
                     Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.minimumWidth: 0
-                    label: "Volume"
+                    label: "Volume"; accent: bar.accent
                     level: (dateDrawer.outputAudio?.volume ?? 0) * 100
                     available: dateDrawer.outputAudio !== null
                     statusText: dateDrawer.outputAudio?.muted ? "Muted" : ""
@@ -789,7 +807,7 @@ PanelWindow {
                     }
                 }
             }
-            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: "#24c7d0e0"; Layout.topMargin: 4 }
+            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: "#24e0e0e0"; Layout.topMargin: 4 }
             RowLayout {
                 Layout.fillWidth: true
                 GlassGlyph { symbol: "bell"; Layout.preferredWidth: 17; Layout.preferredHeight: 17 }
@@ -797,18 +815,23 @@ PanelWindow {
                 Chip {
                     visible: dateDrawer.items.length > 0
                     text: "Clear all"
-                    onClicked: dateDrawer.items.slice().forEach(n => n.dismiss())
+                    onClicked: dateDrawer.clearStack()
                 }
             }
             Item {
                 Layout.fillWidth: true
-                Layout.preferredHeight: dateDrawer.items.length > 1 ? 70 : 59
-                Rectangle { visible: dateDrawer.items.length > 1; x: 12; y: 10; width: parent.width - 24; height: 57; radius: 12; color: "#363d4d" }
-                Rectangle { visible: dateDrawer.items.length > 1; x: 6; y: 5; width: parent.width - 12; height: 57; radius: 12; color: "#424b5d" }
-                Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top } height: 57; radius: 12; color: "#282d39"; border.color: "#3e4757" }
+                Layout.preferredHeight: dateDrawer.items.length > 2 ? 70 : dateDrawer.items.length > 1 ? 65 : 59
+                Rectangle { visible: dateDrawer.items.length > 2; x: 12; y: 10; width: parent.width - 24; height: 57; radius: 12; color: "#303030"; border.color: "#4b4b4b" }
+                Rectangle { visible: dateDrawer.items.length > 1; x: 6; y: 5; width: parent.width - 12; height: 57; radius: 12; color: "#353535"; border.color: "#4b4b4b" }
+                Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top } height: 57; radius: 12; color: bar.cardFill; border.color: bar.cardEdge }
                 RowLayout {
                     anchors { left: parent.left; right: parent.right; top: parent.top; margins: 8 }
                     height: 41
+                    Chip {
+                        visible: !!dateDrawer.notice
+                        text: "×"; Accessible.name: "Dismiss top notification"
+                        onClicked: dateDrawer.dismissTop()
+                    }
                     ColumnLayout {
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
@@ -824,13 +847,12 @@ PanelWindow {
                             text: dateDrawer.notice?.body || ""; color: bar.quiet; font.pixelSize: 11
                         }
                     }
-                    Chip {
+                    Label {
                         visible: dateDrawer.items.length > 1
-                        text: String(dateDrawer.safeIndex + 1) + "/" + dateDrawer.items.length + " ›"
-                        Accessible.name: "Next notification"
-                        onClicked: dateDrawer.noticeIndex = (dateDrawer.safeIndex + 1) % dateDrawer.items.length
+                        text: "+" + (dateDrawer.items.length - 1)
+                        Accessible.name: (dateDrawer.items.length - 1) + " more notifications"
+                        color: bar.quiet; font.pixelSize: 11
                     }
-                    Chip { visible: !!dateDrawer.notice; text: "×"; Accessible.name: "Dismiss notification"; onClicked: dateDrawer.notice?.dismiss() }
                 }
             }
         }
@@ -910,10 +932,10 @@ PanelWindow {
                 placeholderText: "Search installed apps"
                 placeholderTextColor: bar.quiet
                 color: bar.ink
-                selectionColor: "#315d92"
+                selectionColor: "#28504f"
                 font.family: bar.face
                 Accessible.name: "Search applications"
-                background: Rectangle { radius: 10; color: "#131823"; border.width: appSearch.activeFocus ? 2 : 1; border.color: appSearch.activeFocus ? bar.accent : "#65748a" }
+                background: Rectangle { radius: 10; color: "#181818"; border.width: appSearch.activeFocus ? 2 : 1; border.color: appSearch.activeFocus ? bar.accent : "#626262" }
                 onTextChanged: appList.currentIndex = 0
                 onAccepted: appLauncher.launch(appLauncher.matches[appList.currentIndex])
                 Keys.onEscapePressed: appLauncher.visible = false
@@ -947,7 +969,7 @@ PanelWindow {
                     Accessible.name: modelData.name
                     background: Rectangle {
                         radius: 8
-                        color: appRow.index === appList.currentIndex ? "#365677" : appRow.hovered ? "#303b4e" : "transparent"
+                        color: appRow.index === appList.currentIndex ? "#284645" : appRow.hovered ? "#303030" : "transparent"
                         border.width: appRow.visualFocus ? 2 : 0
                         border.color: bar.accent
                     }
@@ -1012,7 +1034,7 @@ PanelWindow {
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
             spacing: 5
             Label { text: "Power"; color: bar.ink; font.family: bar.face; font.pixelSize: 17; font.weight: Font.DemiBold; Layout.fillWidth: true }
-            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: "#24c7d0e0" }
+            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: "#24e0e0e0" }
             GlassMenuRow { visible: !powerMenu.requested; Layout.fillWidth: true; glyph: "logout"; text: "Log Out…"; onClicked: powerMenu.request("logout") }
             GlassMenuRow { visible: !powerMenu.requested; Layout.fillWidth: true; glyph: "restart"; text: "Restart…"; onClicked: powerMenu.request("restart") }
             GlassMenuRow { visible: !powerMenu.requested; Layout.fillWidth: true; glyph: "power"; text: "Shut Down…"; onClicked: powerMenu.request("shutdown") }
@@ -1087,6 +1109,9 @@ PanelWindow {
         function workspaceState(): string { return JSON.stringify(bar.workspaceNumbers.map(n => [n,bar.workspaceCharacter(n)])); }
         function workspaceList(): string { return bar.workspaceNumbers.join(","); }
         function notificationCount(): int { return notices.trackedNotifications.values.length; }
+        function testTopNotification(): int { return bar.testMode ? (dateDrawer.notice?.id ?? -1) : -1; }
+        function testDismissTop(): void { if (bar.testMode) dateDrawer.dismissTop(); }
+        function testClearStack(): void { if (bar.testMode) dateDrawer.clearStack(); }
         function powerAvailable(): bool { return bar.powerReady; }
         function performanceAvailable(): bool { return PowerProfiles.hasPerformanceProfile; }
         function dockIconsReady(): int { return appDock.loadedIconCount(); }

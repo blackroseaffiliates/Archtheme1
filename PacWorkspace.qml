@@ -20,9 +20,9 @@ Button {
     Timer { id: bite; interval: 115; onTriggered: item.chomp = false }
     background: Rectangle {
         radius: 13
-        color: item.visualFocus || item.hovered ? "#26ffffff" : "transparent"
+        color: item.visualFocus || item.hovered ? "#202020" : "transparent"
         border.width: item.visualFocus ? 1 : 0
-        border.color: "#8fc7ff"
+        border.color: "#e7e7e7"
     }
     contentItem: Item {
         Rectangle {
@@ -31,7 +31,7 @@ Button {
             height: 5
             radius: 2.5
             visible: item.character === "dot"
-            color: "#90a8b2c2"
+            color: "#a0bdbdbd"
         }
         GlassGlyph {
             anchors.centerIn: parent

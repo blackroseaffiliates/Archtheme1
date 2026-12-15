@@ -1,0 +1,43 @@
+/* GTK client-side decorations: original traffic-light styling. */
+headerbar button.titlebutton,
+windowcontrols button {
+    min-width: 20px;
+    min-height: 22px;
+    padding: 0;
+    margin: 0 1px;
+    border: none;
+    border-radius: 11px;
+    background-color: transparent;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 13px 13px;
+    box-shadow: none;
+    color: #202020;
+}
+headerbar button.titlebutton.close,
+windowcontrols button.close {
+    background-image: radial-gradient(circle at center, #ff625b 64%, #bc4944 70%, transparent 73%);
+}
+headerbar button.titlebutton.minimize,
+windowcontrols button.minimize {
+    background-image: radial-gradient(circle at center, #ffbf42 64%, #ad7e2b 70%, transparent 73%);
+}
+headerbar button.titlebutton.maximize,
+windowcontrols button.maximize {
+    background-image: radial-gradient(circle at center, #34c75a 64%, #2d8c43 70%, transparent 73%);
+}
+headerbar button.titlebutton image,
+windowcontrols button image {
+    opacity: 0;
+    -gtk-icon-shadow: none;
+}
+headerbar button.titlebutton:hover image,
+headerbar button.titlebutton:focus image,
+windowcontrols button:hover image,
+windowcontrols button:focus image {
+    opacity: 1;
+}
+headerbar button.titlebutton:backdrop,
+windowcontrols button:backdrop {
+    background-image: radial-gradient(circle at center, #999999 64%, #777777 70%, transparent 73%);
+}
