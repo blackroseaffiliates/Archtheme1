@@ -1,0 +1,8 @@
+/* Remove ornamental top edges from GTK client-side window and dialog headers.
+   Keep native backgrounds and control states for light/dark and contrast themes. */
+headerbar,
+.titlebar:not(.titlebar-separator) {
+    background-image: none;
+    border-top-color: transparent;
+    box-shadow: none;
+}

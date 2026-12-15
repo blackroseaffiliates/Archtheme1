@@ -898,6 +898,17 @@ PanelWindow {
             appList.currentIndex = Math.max(0, Math.min(appList.count - 1, appList.currentIndex + offset));
             appList.positionViewAtIndex(appList.currentIndex, ListView.Contain);
         }
+        function iconKey(entry) {
+            const icon = String(entry.icon || "").toLowerCase();
+            const id = String(entry.id || "").toLowerCase().replace(/\.desktop$/, "");
+            for (const identity of [icon, id]) {
+                if (["thunar", "org.xfce.thunar", "system-file-manager"].includes(identity)) return "files";
+                if (["kitty", "net.kovidgoyal.kitty", "utilities-terminal"].includes(identity)) return "terminal";
+                if (["firefox", "org.mozilla.firefox"].includes(identity)) return "firefox";
+                if (["chatgpt", "com.openai.chatgpt"].includes(identity)) return "chatgpt";
+            }
+            return "";
+        }
         function icon(entry) {
             const icons = ({
                 "firefox": "/usr/share/icons/hicolor/128x128/apps/firefox.png",
@@ -941,7 +952,12 @@ PanelWindow {
                 selectionColor: "#28504f"
                 font.family: bar.face
                 Accessible.name: "Search applications"
-                background: Rectangle { radius: 10; color: "#181818"; border.width: appSearch.activeFocus ? 2 : 1; border.color: appSearch.activeFocus ? bar.accent : "#626262" }
+                background: Rectangle {
+                    radius: 10
+                    color: appSearch.activeFocus ? "#262626" : "#1d1d1d"
+                    border.width: appSearch.activeFocus ? 1 : 0
+                    border.color: bar.accent
+                }
                 onTextChanged: appList.currentIndex = 0
                 onAccepted: appLauncher.launch(appLauncher.matches[appList.currentIndex])
                 Keys.onEscapePressed: appLauncher.visible = false
@@ -973,6 +989,7 @@ PanelWindow {
                     height: 42
                     hoverEnabled: true
                     Accessible.name: modelData.name
+                    readonly property alias themedIcon: appRowIcon
                     background: Rectangle {
                         radius: 8
                         color: appRow.index === appList.currentIndex ? "#284645" : appRow.hovered ? "#303030" : "transparent"
@@ -985,7 +1002,9 @@ PanelWindow {
                             Layout.preferredWidth: 27
                             Layout.preferredHeight: 27
                             artwork: appLauncher.icon(appRow.modelData)
-                            appKey: ({ "org.xfce.thunar": "files", "kitty": "terminal", "firefox": "firefox", "chatgpt": "chatgpt" })[appRow.modelData.icon] || ""
+                            id: appRowIcon
+                            appKey: appLauncher.iconKey(appRow.modelData)
+                            rimVisible: false
                             fallbackLabel: appRow.modelData.name
                             illuminated: appRow.hovered || appRow.visualFocus
                             solidSurface: bar.solidSurfaces
@@ -1109,6 +1128,11 @@ PanelWindow {
                 appLauncher.implicitHeight, appSearch.activeFocus, bar.keyboardPinned]);
         }
         function applicationCount(): int { return appLauncher.matches.length; }
+        function launcherIconState(): string {
+            const icon = appList.currentItem?.themedIcon;
+            return JSON.stringify({ key: icon?.appKey ?? "", rim: icon?.rimVisible ?? null,
+                ready: icon?.artworkReady ?? false, tint: String(icon?.tint ?? "") });
+        }
         function workspaceWidths(): string {
             return JSON.stringify(bar.workspaceNumbers.map((n,i) => [n,pacSlots.itemAt(i)?.width ?? 0]));
         }
@@ -1129,7 +1153,12 @@ PanelWindow {
             return JSON.stringify([menuMaterial, appDock.trayMaterial].map(
                 m => [m.rimVisible, m.border.width, m.topOpacity, m.bottomOpacity, m.solidSurface]));
         }
-        function dockState(): string { return JSON.stringify({ fills: appDock.appFillsScreen, shown: appDock.shown, edge: appDock.edgeReveal }); }
+        function dockState(): string {
+            return JSON.stringify({ fills: appDock.appFillsScreen, shown: appDock.shown, edge: appDock.edgeReveal,
+                autoHide: appDock.autoHide, windows: appDock.workspaceWindowCount,
+                inReveal: appDock.pointerInReveal, inHold: appDock.pointerInHold, bufferHeight: appDock.bufferHeight,
+                revealHeight: appDock.revealHeight, bodyHeight: appDock.bodyHeight, width: appDock.width });
+        }
         function detailState(): string {
             return JSON.stringify({ antigravity: bar.antigravityQuota.state ?? null, codexRows: bar.codexRows.length, center: dateDrawer.visible, usageMenu: usageDrawer.visible, usageHeight: usageDrawer.height, width: dateDrawer.width, height: dateDrawer.height,
                 stats: Object.keys(bar.systemStats).length, notifications: dateDrawer.items.length, left: centerLeft.height, right: centerRight.height, wifiHeight: wireless.height,

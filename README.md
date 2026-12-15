@@ -32,12 +32,15 @@ If you use a custom `XDG_CONFIG_HOME`, clone into its `quickshell/archtheme1` fo
 
 ### Optional desktop integration
 
+- For the optional side-by-side floating window layout, load `hyprland/floating-apps.lua` from your Hyprland config. It applies only to Kitty and Thunar. Other apps still tile.
 - Bind your app launcher shortcut to `qs ipc -p "$HOME/.config/quickshell/archtheme1/shell.qml" call preview toggleLauncher`, adjusting the path if you cloned elsewhere.
 - The original Files and Terminal SVGs in `glass-icons/` can also be used in a user-local GTK icon theme. Use the folder artwork for `org.xfce.thunar` and `folder`, and the Terminal artwork for `kitty` and `utilities-terminal`; inherit Adwaita and hicolor for all other icons. The repository does not automatically install user GTK settings or modify SDDM or the lock screen.
 
 - For macOS-style GTK window buttons, copy `gtk/window-controls.css` into your user config for GTK 3 or GTK 4 and import it at the top of that toolkit’s `gtk.css`. Set `gtk-decoration-layout=close,minimize,maximize:` under `[Settings]`. This applies to apps that use GTK title bars; Qt and custom chrome do not inherit it.
 
 - Optional Kitty cursor animation: install Arch’s `shader-slang` package, copy the two files in `kitty/shaders/` into your Kitty configuration’s `shaders/` directory, and set `cursor_trail 1`, `cursor_trail_start_threshold 1`, `cursor_shape block`, and `custom_shaders liquid-bridge` in `kitty.conf`. The effect retracts when cursor movement stops; it is not a global key listener.
+
+- For rimless GTK headers, copy `gtk/rimless-surfaces.css` into your user GTK config and import it at the top of `gtk.css`. It removes ornamental top edges from standard GTK headers without changing controls or app chrome outside GTK.
 
 ### Optional services
 
