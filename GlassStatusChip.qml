@@ -10,15 +10,16 @@ Button {
     padding: 7
     hoverEnabled: true
     background: Rectangle {
-        color: statusChip.selected ? "#303030" : (statusChip.hovered || statusChip.visualFocus ? "#202020" : "transparent")
+        color: statusChip.selected ? "#141414" : (statusChip.hovered || statusChip.visualFocus ? "#202020" : "transparent")
         border.width: statusChip.visualFocus || statusChip.selected ? 1 : 0
-        border.color: statusChip.visualFocus ? "#e7e7e7" : "#464646"
+        border.color: statusChip.visualFocus ? "#e7e7e7" : "#262626"
         radius: 8
     }
     property string glyph: ""
     property string hint: ""
     property int charge: -1
     property bool charging: false
+    property bool indicatorWarning: false
     Accessible.name: hint || text
     Accessible.description: selected ? "Menu open" : ""
     contentItem: Item {
@@ -29,11 +30,17 @@ Button {
             anchors.centerIn: parent
             anchors.verticalCenterOffset: statusChip.artworkOffset
             spacing: 5
-            GlassGlyph {
-                width: 16
-                height: 16
-                symbol: statusChip.glyph === "battery" ? "" : statusChip.glyph
-                visible: symbol !== ""
+            Item {
+                width: 16; height: 16
+                visible: statusChip.glyph !== "" && statusChip.glyph !== "battery"
+                GlassGlyph { anchors.fill: parent; symbol: parent.visible ? statusChip.glyph : "" }
+                Rectangle {
+                    visible: statusChip.indicatorWarning
+                    anchors { right: parent.right; bottom: parent.bottom }
+                    width: 7; height: 7; radius: 4
+                    border.color: "#161616"; border.width: 1
+                    color: "#efc27d"
+                }
             }
             GlassBattery {
                 width: 23

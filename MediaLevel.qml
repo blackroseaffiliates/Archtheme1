@@ -1,13 +1,14 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
+import "DesktopPalette.js" as Blue
 
 Pane {
     id: card
     required property string label
     required property real level
     property int minimum: 0
-    property color accent: "#58d8d2"
+    property color accent: Blue.highlight
     property bool available: true
     property string statusText: ""
     signal adjust(real percent)

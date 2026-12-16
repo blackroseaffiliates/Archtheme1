@@ -1,11 +1,12 @@
 import QtQuick
 import QtQuick.Shapes
+import "DesktopPalette.js" as Blue
 
 // Original circular capacity gauge, with a fixed track and a measured fill.
 Item {
     id: gauge
     property real remaining: -1
-    property color accent: "#a5ece5"
+    property color accent: Blue.highlight
     readonly property bool hasReading: Number.isFinite(remaining) && remaining >= 0
     readonly property real fraction: hasReading ? Math.min(100, remaining) / 100 : 0
     implicitWidth: 18

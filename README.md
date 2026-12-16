@@ -32,9 +32,9 @@ If you use a custom `XDG_CONFIG_HOME`, clone into its `quickshell/archtheme1` fo
 
 ### Optional desktop integration
 
-- For the optional side-by-side floating window layout, load `hyprland/floating-apps.lua` from your Hyprland config. It applies only to Kitty and Thunar. Other apps still tile.
+- For the optional side-by-side floating window layout, load `hyprland/floating-apps.lua` from your Hyprland config. It applies only to Kitty and GNOME Files (or Thunar if installed). Other apps still tile.
 - Bind your app launcher shortcut to `qs ipc -p "$HOME/.config/quickshell/archtheme1/shell.qml" call preview toggleLauncher`, adjusting the path if you cloned elsewhere.
-- The original Files and Terminal SVGs in `glass-icons/` can also be used in a user-local GTK icon theme. Use the folder artwork for `org.xfce.thunar` and `folder`, and the Terminal artwork for `kitty` and `utilities-terminal`; inherit Adwaita and hicolor for all other icons. The repository does not automatically install user GTK settings or modify SDDM or the lock screen.
+- The original Files and Terminal SVGs in `glass-icons/` can also be used in a user-local GTK icon theme. Use the folder artwork for `org.gnome.Nautilus`, `org.xfce.thunar`, and `folder`, and the Terminal artwork for `kitty` and `utilities-terminal`; inherit Adwaita and hicolor for all other icons. The repository does not automatically install user GTK settings or modify SDDM or the lock screen.
 
 - For macOS-style GTK window buttons, copy `gtk/window-controls.css` into your user config for GTK 3 or GTK 4 and import it at the top of that toolkit’s `gtk.css`. Set `gtk-decoration-layout=close,minimize,maximize:` under `[Settings]`. This applies to apps that use GTK title bars; Qt and custom chrome do not inherit it.
 
@@ -48,6 +48,14 @@ If you use a custom `XDG_CONFIG_HOME`, clone into its `quickshell/archtheme1` fo
 - Battery modes are shown according to what `power-profiles-daemon` and your hardware offer.
 - Live quota is optional. When the panels open, the theme reads limits from an already-signed-in Codex (via its app-server) or Antigravity CLI (via its usage command). The theme does not store credentials or provide sign-in.
 - If Quickshell warns that it was built against a different Qt patch release, use Arch's matching packages when available. The snapshot does not install or modify Qt.
+
+## Launcher tiles and Notification Center
+
+Launchpad and the Dock use the same rounded app tiles. Brand colors are sampled from installed artwork in a separate, optional tool, not while Quickshell renders. New or artwork-free apps fall back to charcoal. To refresh the preset after changing your installed icon theme or apps, run `tools/refresh-icon-tints` from the checkout. It needs a C++ compiler, `pkg-config`, Qt 6 development files, and Python; none of these build tools is needed just to use the theme.
+
+Notification Center stays open while the pointer moves between the date and the panel. The Top Apps card shows two rows at a time, ranks by RAM and reports whole-machine CPU share. Expand an app and scroll to see its subprocesses. A confirmed stop is available only for a verified web renderer; it can reload tabs or discard unsaved input. Main app processes, agent helpers, graphics and services are not stoppable from the panel.
+
+Personal icon overrides and third-party artwork are separate from this checkout. Stock app artwork remains the fallback, and restoring the theme does not require the Icon-Icons MCP.
 
 ## Recovery checkpoints
 

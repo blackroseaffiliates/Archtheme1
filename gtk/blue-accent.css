@@ -1,0 +1,6 @@
+/* Archtheme1: match Hyprland while preserving application status colors. */
+@define-color accent_color #76b9d3;
+@define-color accent_bg_color #4d96b0;
+@define-color accent_fg_color #081923;
+@define-color theme_selected_bg_color #4d96b0;
+@define-color theme_selected_fg_color #081923;

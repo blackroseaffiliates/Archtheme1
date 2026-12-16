@@ -7,8 +7,8 @@ hl.window_rule({
     move = { "monitor_w * 0.03", "monitor_h * 0.14" },
 })
 hl.window_rule({
-    name = "archtheme1-float-thunar",
-    match = { class = [[^(Thunar|thunar|org\.xfce\.thunar)$]] },
+    name = "archtheme1-float-file-manager",
+    match = { class = [[^(Nautilus|nautilus|org\.gnome\.[Nn]autilus|Thunar|thunar|org\.xfce\.thunar)$]] },
     float = true,
     size = { "monitor_w * 0.46", "monitor_h * 0.67" },
     move = { "monitor_w * 0.51", "monitor_h * 0.14" },

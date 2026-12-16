@@ -1,19 +1,20 @@
 import QtQuick
+import "AppIconPalette.js" as Palette
 
 // Original layered frame for the theme; app marks are loaded from installed apps.
 Item {
     id: icon
     property string appKey: ""
+    property string desktopId: ""
     property string fallbackLabel: ""
     property url artwork
     property bool illuminated: false
     property bool solidSurface: false
     property bool rimVisible: true
-    readonly property color tint:
-        appKey === "files" ? "#2375b5" : appKey === "terminal" ? "#263e37" :
-        appKey === "firefox" ? "#7a3d42" : appKey === "chatgpt" ? "#777982" : "#41464d"
+    readonly property color tint: Palette.tileTint(appKey, desktopId)
     readonly property color shade:
-        appKey === "firefox" ? "#352244" : appKey === "chatgpt" ? "#393a42" : Qt.darker(tint, 2.05)
+        appKey === "terminal" ? "#09090a" : appKey === "firefox" ? "#352244" :
+        appKey === "chatgpt" ? "#393a42" : Qt.darker(tint, 2.05)
     readonly property bool artworkReady: image.status === Image.Ready
     readonly property real side: Math.min(width, height)
     readonly property url localArtwork:
@@ -25,9 +26,9 @@ Item {
         width: icon.side
         height: icon.side
         radius: icon.side * 0.26
-        color: "#172130"
+        color: icon.shade
         border.width: icon.rimVisible ? 1 : 0
-        border.color: icon.illuminated ? "#c3dfff" : "#7a9bb4ca"
+        border.color: Qt.lighter(icon.tint, icon.illuminated ? 2.3 : 1.75)
         gradient: Gradient {
             GradientStop { position: 0; color: icon.solidSurface ? icon.tint : Qt.lighter(icon.tint, icon.illuminated ? 1.57 : 1.35) }
             GradientStop { position: 0.42; color: icon.solidSurface ? icon.tint : Qt.darker(icon.tint, 1.12) }

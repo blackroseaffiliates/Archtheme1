@@ -15,6 +15,8 @@ def status():
     for battery in sorted(pathlib.Path('/sys/class/power_supply').glob('BAT*')):
         try:
             percent = int((battery / 'capacity').read_text())
+            if not 0 <= percent <= 100:
+                continue
             charging = (battery / 'status').read_text().strip() == 'Charging'
             fields.append(('Charging ' if charging else 'Battery ') + str(percent) + '%')
             break

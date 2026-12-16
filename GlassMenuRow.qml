@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
+import "DesktopPalette.js" as Blue
 
 Button {
     id: control
@@ -20,7 +21,7 @@ Button {
                control.hovered ? "#16ffffff" :
                control.tile ? "#16ffffff" : "transparent"
         border.width: control.visualFocus ? 1 : 0
-        border.color: "#58d8d2"
+        border.color: Blue.highlight
         opacity: control.enabled ? 1 : .65
     }
     contentItem: RowLayout {
@@ -30,7 +31,7 @@ Button {
             implicitWidth: 25
             implicitHeight: 25
             radius: 12.5
-            color: control.marked ? "#28504f" : "#16ffffff"
+            color: control.marked ? Blue.strongSelection : "#16ffffff"
             GlassGlyph { anchors.centerIn: parent; width: 15; height: 15; symbol: control.glyph }
         }
         ColumnLayout {

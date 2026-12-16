@@ -1,0 +1,30 @@
+#!/bin/sh
+# Rebuild only when the desktop icon selection changes. Quickshell does not compile or sample at runtime.
+set -eu
+repo=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT HUP INT TERM
+${CXX:-c++} -std=c++17 -O2 -fPIC -pie "$repo/tools/icon-tint-scan.cpp" -o "$scratch/scan" \
+  $(pkg-config --cflags --libs Qt6Gui Qt6Core)
+env -u QT_QPA_PLATFORMTHEME QT_QPA_PLATFORM=offscreen \
+  XDG_DATA_DIRS="$HOME/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
+  "$scratch/scan" > "$scratch/tints.json"
+python3 - "$repo/AppIconPalette.js" "$scratch/tints.json" <<'PYTHON'
+from pathlib import Path
+import json
+import re
+import sys
+module, json_file = map(Path, sys.argv[1:])
+colors = json.loads(json_file.read_text())
+if not colors:
+    raise SystemExit("No application icons were found; nothing was changed.")
+original = module.read_text()
+replacement = "const desktopTints = " + json.dumps(colors, indent=4, sort_keys=True) + ";"
+text, count = re.subn(r"const desktopTints = \{.*?\};", lambda _: replacement, original, count=1, flags=re.S)
+if count != 1:
+    raise SystemExit("Could not find the palette table; nothing was changed.")
+temp = module.with_suffix(".js.next")
+temp.write_text(text)
+temp.replace(module)
+print(f"Refreshed {len(colors)} app tile palettes.")
+PYTHON

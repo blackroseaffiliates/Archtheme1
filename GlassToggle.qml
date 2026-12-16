@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import "DesktopPalette.js" as Blue
 
 Button {
     id: control
@@ -15,7 +16,7 @@ Button {
         height: 20
         radius: 10
         color: !control.enabled ? "#414141" :
-               control.active ? (control.hovered ? "#397a77" : "#285b59") : "#3e3e3e"
+               control.active ? (control.hovered ? Blue.activeHover : Blue.activeToggle) : "#3e3e3e"
         border.width: 1
         border.color: control.visualFocus ? "#f5f7fc" : "#35ffffff"
         Rectangle {
